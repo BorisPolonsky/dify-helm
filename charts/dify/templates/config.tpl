@@ -680,12 +680,12 @@ server {
 
     location /explore {
       proxy_pass http://{{ template "dify.web.fullname" .}}:{{ .Values.web.service.port }};
-      proxy_set_header Dify-Hook-Url $scheme://$host$request_uri;
       include proxy.conf;
     }
 
     location /e/ {
       proxy_pass http://{{ template "dify.pluginDaemon.fullname" .}}:{{ .Values.pluginDaemon.service.ports.daemon }};
+      proxy_set_header Dify-Hook-Url $scheme://$host$request_uri;
       include proxy.conf;
     }
 
