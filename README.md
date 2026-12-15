@@ -176,10 +176,11 @@ The Nginx proxy handles traffic routing with the following rules:
 /v1          → API Service (5001)
 /files       → API Service (5001)
 /openapi     → API Service (5001)
-/explore     → Web Service (3000)
 /e/          → Plugin Daemon (5002)
 /marketplace → External Marketplace API
 /mcp         → API Service (5001)
+/.well-known/oauth-protected-resource    → API Service (5001)
+/.well-known/oauth-authorization-server  → API Service (5001)
 /triggers    → API Service (5001)
 /callbacks/human-input/v2/im/ → API Service (5001)
 /socket.io/  → API WebSocket Service (5001)

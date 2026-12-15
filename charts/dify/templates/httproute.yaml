@@ -61,6 +61,12 @@ spec:
             value: /mcp
         - path:
             type: PathPrefix
+            value: /.well-known/oauth-protected-resource
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-authorization-server
+        - path:
+            type: PathPrefix
             value: /triggers
         - path:
             type: PathPrefix

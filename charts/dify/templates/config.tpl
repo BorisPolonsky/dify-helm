@@ -678,12 +678,6 @@ server {
       include proxy.conf;
     }
 
-    location /explore {
-      proxy_pass http://{{ template "dify.web.fullname" .}}:{{ .Values.web.service.port }};
-      proxy_set_header Dify-Hook-Url $scheme://$host$request_uri;
-      include proxy.conf;
-    }
-
     location /e/ {
       proxy_pass http://{{ template "dify.pluginDaemon.fullname" .}}:{{ .Values.pluginDaemon.service.ports.daemon }};
       include proxy.conf;
@@ -702,6 +696,17 @@ server {
     {{- end }}
 
     location /mcp {
+      proxy_pass http://{{ template "dify.api.fullname" .}}:{{ .Values.api.service.port }};
+      include proxy.conf;
+    }
+
+    # OAuth discovery for MCP clients connecting to /mcp/knowledge (RFC 9728 and RFC 8414)
+    location /.well-known/oauth-protected-resource {
+      proxy_pass http://{{ template "dify.api.fullname" .}}:{{ .Values.api.service.port }};
+      include proxy.conf;
+    }
+
+    location /.well-known/oauth-authorization-server {
       proxy_pass http://{{ template "dify.api.fullname" .}}:{{ .Values.api.service.port }};
       include proxy.conf;
     }
