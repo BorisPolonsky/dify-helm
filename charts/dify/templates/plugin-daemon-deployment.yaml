@@ -71,9 +71,8 @@ spec:
       {{- if .Values.pluginDaemon.shareProcessNamespace }}
       shareProcessNamespace: {{ .Values.pluginDaemon.shareProcessNamespace }}
       {{- end }}
-      {{- if .Values.pluginDaemon.podSecurityContext }}
-      securityContext:
-        {{- toYaml .Values.pluginDaemon.podSecurityContext | nindent 8 }}
+      {{- if .Values.pluginDaemon.podSecurityContext.enabled }}
+      securityContext: {{- omit .Values.pluginDaemon.podSecurityContext "enabled" | toYaml | nindent 8 }}
       {{- end }}
       containers:
         - image: "{{ .Values.image.pluginDaemon.repository }}:{{ default .Chart.AppVersion .Values.image.pluginDaemon.tag }}"
@@ -88,9 +87,8 @@ spec:
           {{- if .Values.pluginDaemon.customStartupProbe }}
           startupProbe: {{- include "common.tplvalues.render" (dict "value" .Values.pluginDaemon.customStartupProbe "context" $) | nindent 12 }}
           {{- end }}
-          {{- if .Values.pluginDaemon.containerSecurityContext }}
-          securityContext:
-            {{- toYaml .Values.pluginDaemon.containerSecurityContext | nindent 12 }}
+          {{- if .Values.pluginDaemon.containerSecurityContext.enabled }}
+          securityContext: {{- omit .Values.pluginDaemon.containerSecurityContext "enabled" | toYaml | nindent 12 }}
           {{- end }}
           env:
             {{- if .Values.pluginDaemon.extraEnv }}
