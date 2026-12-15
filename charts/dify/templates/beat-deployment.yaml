@@ -29,6 +29,8 @@ spec:
     metadata:
       annotations:
         {{- include "dify.ud.annotations" . | nindent 8 }}
+        checksum/worker-config: {{ include (print $.Template.BasePath "/worker-config.yaml") . | sha256sum }}
+        checksum/worker-secret: {{ include (print $.Template.BasePath "/worker-secret.yaml") . | sha256sum }}
       labels:
         {{- include "dify.selectorLabels" . | nindent 8 }}
         component: beat
