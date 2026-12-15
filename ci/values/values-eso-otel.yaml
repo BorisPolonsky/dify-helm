@@ -1,12 +1,12 @@
 image:
   api:
     repository: langgenius/dify-api
-    tag: "1.20.0"
+    tag: "1.21.0"
     pullPolicy: IfNotPresent
 
   web:
     repository: langgenius/dify-web
-    tag: "1.20.0"
+    tag: "1.21.0"
     pullPolicy: IfNotPresent
 
   sandbox:
@@ -26,17 +26,17 @@ image:
 
   pluginDaemon:
     repository: langgenius/dify-plugin-daemon
-    tag: 0.6.15-local
+    tag: 0.6.17-local
     pullPolicy: IfNotPresent
 
   agentBackend:
     repository: langgenius/dify-agent-backend
-    tag: "1.20.0"
+    tag: "1.21.0"
     pullPolicy: IfNotPresent
 
   localSandbox:
     repository: langgenius/dify-agent-local-sandbox
-    tag: "1.20.0"
+    tag: "1.21.0"
     pullPolicy: IfNotPresent
 
 api:
@@ -361,7 +361,7 @@ proxy:
   customReadinessProbe: {}
   ## @param proxy.customStartupProbe Custom startupProbe that overrides the default one
   customStartupProbe: {}
-  ## @param proxy.clientMaxBodySize Custom client_max_body_size param nginx default: 15m
+  ## @param proxy.clientMaxBodySize Custom client_max_body_size param nginx default: 100m
   clientMaxBodySize: ""
   ## @param proxy.updateStrategy Update strategy type and configuration parameters
   ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy
@@ -1233,7 +1233,7 @@ ingress:
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
     # nginx.ingress.kubernetes.io/backend-protocol: HTTP
-    # nginx.ingress.kubernetes.io/proxy-body-size: 15m
+    # nginx.ingress.kubernetes.io/proxy-body-size: 100m
     # nginx.ingress.kubernetes.io/ssl-redirect: "true"
   hosts:
     - host: dify-example.local
