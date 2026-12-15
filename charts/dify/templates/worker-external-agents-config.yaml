@@ -1,0 +1,11 @@
+{{- if .Values.workerExternalAgents.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ template "dify.workerExternalAgents.fullname" . }}
+  labels:
+    {{- include "dify.labels" . | nindent 4 }}
+    component: external-agents
+data:
+  {{- include "dify.workerExternalAgents.config" . | nindent 2 }}
+{{- end }}

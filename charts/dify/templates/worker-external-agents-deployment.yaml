@@ -1,0 +1,168 @@
+{{- if and .Values.workerExternalAgents.enabled }}
+{{- $usePvc := not (or .Values.externalS3.enabled .Values.externalAzureBlobStorage.enabled .Values.externalOSS.enabled .Values.externalGCS.enabled .Values.externalCOS.enabled .Values.externalOBS.enabled .Values.externalTOS.enabled) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    {{- include "dify.ud.annotations" . | nindent 4 }}
+    descriptions: external-agents
+  labels:
+    {{- include "dify.labels" . | nindent 4 }}
+    component: external-agents
+    # app: {{ template "dify.workerExternalAgents.fullname" . }}
+    {{- include "dify.ud.labels" . | nindent 4 }}
+  name: {{ template "dify.workerExternalAgents.fullname" . }}
+spec:
+  replicas: {{ .Values.workerExternalAgents.replicas }}
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" . | nindent 6 }}
+      component: external-agents
+      {{/*
+      # Required labels for istio
+      # app: {{ template "dify.workerExternalAgents.fullname" . }}
+      # version: {{ .Values.istioServiceMesh.version | quote }}
+      */}}
+  {{- if .Values.workerExternalAgents.updateStrategy }}
+  strategy: {{- toYaml .Values.workerExternalAgents.updateStrategy | nindent 4 }}
+  {{- end }}
+  template:
+    metadata:
+      annotations:
+        checksum/external-agents-config: {{ include (print $.Template.BasePath "/worker-external-agents-config.yaml") . | sha256sum }}
+        checksum/external-agents-secret: {{ include (print $.Template.BasePath "/worker-external-agents-secret.yaml") . | sha256sum }}
+        {{- include "dify.ud.annotations" . | nindent 8 }}
+      labels:
+        {{- include "dify.selectorLabels" . | nindent 8 }}
+        component: external-agents
+        {{/*
+        # Required labels for istio
+        # app: {{ template "dify.workerExternalAgents.fullname" . }}
+        # version: {{ .Values.istioServiceMesh.version | quote }}
+        */}}
+        {{- include "dify.ud.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "dify.workerExternalAgents.serviceAccountName" . }}
+      {{- if .Values.workerExternalAgents.priorityClassName }}
+      priorityClassName: {{ .Values.workerExternalAgents.priorityClassName | quote }}
+      {{- end }}
+      {{- if .Values.workerExternalAgents.shareProcessNamespace }}
+      shareProcessNamespace: {{ .Values.workerExternalAgents.shareProcessNamespace }}
+      {{- end }}
+      {{- if .Values.image.api.pullSecrets }}
+      imagePullSecrets:
+      {{- range .Values.image.api.pullSecrets }}
+        - name: {{ . }}
+      {{- end }}
+      {{- end }}
+      {{- if .Values.workerExternalAgents.hostAliases }}
+      hostAliases:
+        {{- toYaml .Values.workerExternalAgents.hostAliases | nindent 8 }}
+      {{- end }}
+      {{- if .Values.workerExternalAgents.podSecurityContext.enabled }}
+      securityContext: {{- omit .Values.workerExternalAgents.podSecurityContext "enabled" | toYaml | nindent 8 }}
+      {{- end }}
+      {{- if .Values.api.migration }}
+      initContainers:
+        - name: check-api
+          image: "{{ .Values.image.api.repository }}:{{ default .Chart.AppVersion .Values.image.api.tag }}"
+          command:
+            - sh
+            - -c
+            - |
+              until curl http://{{ template "dify.api.fullname" . }}:{{ .Values.api.service.port }}/health; do
+                echo "Waiting for API service to be available..."
+                sleep 1
+              done
+          # We don't require a privileged container in this case
+          {{- if .Values.workerExternalAgents.containerSecurityContext.enabled }}
+          securityContext: {{- omit .Values.workerExternalAgents.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ template "dify.workerExternalAgents.fullname" . }}
+            - secretRef:
+                name: {{ template "dify.workerExternalAgents.fullname" . }}
+          resources:
+            {{- toYaml .Values.workerExternalAgents.resources | nindent 14 }}
+      {{- end }}
+      containers:
+        - image: "{{ .Values.image.api.repository }}:{{ default .Chart.AppVersion .Values.image.api.tag }}"
+          imagePullPolicy: "{{ .Values.image.api.pullPolicy }}"
+          name: external-agents
+          {{- if .Values.workerExternalAgents.customLivenessProbe }}
+          livenessProbe: {{- include "common.tplvalues.render" (dict "value" .Values.workerExternalAgents.customLivenessProbe "context" $) | nindent 12 }}
+          {{- end }}
+          {{- if .Values.workerExternalAgents.customReadinessProbe }}
+          readinessProbe: {{- include "common.tplvalues.render" (dict "value" .Values.workerExternalAgents.customReadinessProbe "context" $) | nindent 12 }}
+          {{- end }}
+          {{- if .Values.workerExternalAgents.customStartupProbe }}
+          startupProbe: {{- include "common.tplvalues.render" (dict "value" .Values.workerExternalAgents.customStartupProbe "context" $) | nindent 12 }}
+          {{- end }}
+          # We don't require a privileged container in this case
+          {{- if .Values.workerExternalAgents.containerSecurityContext.enabled }}
+          securityContext: {{- omit .Values.workerExternalAgents.containerSecurityContext "enabled" | toYaml | nindent 12 }}
+          {{- end }}
+          env:
+            - name: MODE
+              value: "external_agent_worker"
+            # The log level for the application. Supported values are `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`
+            - name: LOG_LEVEL
+              value: {{ .Values.workerExternalAgents.logLevel | quote }}
+            - name: CELERY_WORKER_POOL
+              value: "prefork"
+            - name: CELERY_PREFETCH_MULTIPLIER
+              value: "1"
+          {{- if .Values.workerExternalAgents.extraEnv }}
+            {{- toYaml .Values.workerExternalAgents.extraEnv | nindent 12 }}
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ template "dify.workerExternalAgents.fullname" . }}
+            - secretRef:
+                name: {{ template "dify.workerExternalAgents.fullname" . }}
+          resources:
+            {{- toYaml .Values.workerExternalAgents.resources | nindent 14 }}
+          volumeMounts:
+            {{- if $usePvc }}
+            - name: app-data
+              mountPath: {{ .Values.api.persistence.mountPath | quote }}
+              subPath: {{ .Values.api.persistence.persistentVolumeClaim.subPath | default "" }}
+            {{- end }}
+            {{- if .Values.workerExternalAgents.extraVolumeMounts }}
+            {{- include "common.tplvalues.render" (dict "value" .Values.workerExternalAgents.extraVolumeMounts "context" $) | nindent 12 }}
+            {{- end }}
+    {{- if and (.Values.nodeSelector) (not .Values.workerExternalAgents.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+    {{- end }}
+    {{- if .Values.workerExternalAgents.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.workerExternalAgents.nodeSelector | nindent 8 }}
+    {{- end }}
+    {{- if and (.Values.affinity) (not .Values.workerExternalAgents.affinity) }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+    {{- end }}
+    {{- if .Values.workerExternalAgents.affinity }}
+      affinity:
+        {{- toYaml .Values.workerExternalAgents.affinity | nindent 8 }}
+    {{- end }}
+    {{- if and (.Values.tolerations) (not .Values.workerExternalAgents.tolerations) }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+    {{- end }}
+    {{- if .Values.workerExternalAgents.tolerations }}
+      tolerations:
+        {{- toYaml .Values.workerExternalAgents.tolerations | nindent 8 }}
+    {{- end }}
+      volumes:
+        {{- if $usePvc }}
+        - name: app-data
+          persistentVolumeClaim:
+            claimName: {{ .Values.api.persistence.persistentVolumeClaim.existingClaim | default (printf "%s" (include "dify.fullname" . | trunc 58)) }}
+        {{- end }}
+        {{- if .Values.workerExternalAgents.extraVolumes }}
+        {{- include "common.tplvalues.render" (dict "value" .Values.workerExternalAgents.extraVolumes "context" $) | nindent 8 }}
+        {{- end }}
+{{- end }}

@@ -419,6 +419,93 @@ worker:
     ##
     annotations: {}
 
+workerExternalAgents:
+  enabled: false
+  replicas: 1
+  resources: {}
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
+  priorityClassName: ""
+  ## @param workerExternalAgents.shareProcessNamespace Share a single process namespace between all of the containers in Dify external agents pods
+  ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/
+  ##
+  shareProcessNamespace: false
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 100
+    targetCPUUtilizationPercentage: 80
+    # targetMemoryUtilizationPercentage: 80
+  ## Configure extra options for external agents containers' liveness, readiness, and startup probes
+  ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/#configure-probes
+  ## @param workerExternalAgents.customLivenessProbe Custom livenessProbe that overrides the default one
+  customLivenessProbe: {}
+  ## @param workerExternalAgents.customReadinessProbe Custom readinessProbe that overrides the default one
+  customReadinessProbe: {}
+  ## @param workerExternalAgents.customStartupProbe Custom startupProbe that overrides the default one
+  customStartupProbe: {}
+  ## @param workerExternalAgents.updateStrategy Update strategy type and configuration parameters
+  ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy
+  updateStrategy: {}
+  ## @param workerExternalAgents.hostAliases Add deployment host aliases
+  ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+  ##
+  hostAliases: []
+  ## Configure Pods Security Context
+  ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-pod
+  ## @param workerExternalAgents.podSecurityContext.enabled Enabled Dify external agents pod's Security Context
+  ## @param workerExternalAgents.podSecurityContext.fsGroup Set Dify external agents pod's Security Context fsGroup
+  ##
+  podSecurityContext:
+    enabled: true
+    fsGroup: 1001
+  ## Configure Container Security Context
+  ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#set-the-security-context-for-a-pod
+  ## @param workerExternalAgents.containerSecurityContext.enabled Dify external agents containers' Security Context
+  ## @param workerExternalAgents.containerSecurityContext.runAsUser Set Dify external agents containers' Security Context runAsUser
+  ##
+  containerSecurityContext:
+    enabled: true
+    runAsUser: 1001
+  extraEnv:
+  # Apply your own Environment Variables if necessary.
+  # Variables defined here take higher priority than those from `ConfigMap` generated given `.Values`
+  # Direct value assignment
+  # - name: LANG
+  #   value: "C.UTF-8"
+  #  - name: SECRET_KEY
+  # Use existing k8s secrets
+  #  - name: DB_PASSWORD
+  #    valueFrom:
+  #      secretKeyRef:
+  #        name: my-secret
+  #        key: DB_PASSWORD
+
+  logLevel: INFO
+  ## @param workerExternalAgents.extraVolumes Optionally specify extra list of additional volumes for the external agents pod(s)
+  ##
+  extraVolumes: []
+  ## @param workerExternalAgents.extraVolumeMounts Optionally specify extra list of additional volumeMounts for the external agents container(s)
+  ##
+  extraVolumeMounts: []
+  ## Dify External Agents ServiceAccount configuration
+  ##
+  serviceAccount:
+    ## @param workerExternalAgents.serviceAccount.create Specifies whether a ServiceAccount should be created
+    ##
+    create: false
+    ## @param workerExternalAgents.serviceAccount.name The name of the ServiceAccount to use.
+    ## If not set and create is true, a name is generated using the common.names.fullname template
+    ##
+    name: ""
+    ## @param workerExternalAgents.serviceAccount.automountServiceAccountToken Allows auto mount of ServiceAccountToken on the serviceAccount created
+    ##
+    automountServiceAccountToken: false
+    ## @param workerExternalAgents.serviceAccount.annotations Additional custom annotations for the ServiceAccount
+    ##
+    annotations: {}
+
 beat:
   enabled: true
   resources: {}
