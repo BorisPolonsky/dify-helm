@@ -281,7 +281,7 @@ proxy:
   customReadinessProbe: {}
   ## @param proxy.customStartupProbe Custom startupProbe that overrides the default one
   customStartupProbe: {}
-  ## @param proxy.clientMaxBodySize Custom client_max_body_size param nginx default: 15m
+  ## @param proxy.clientMaxBodySize Custom client_max_body_size param nginx default: 100m
   clientMaxBodySize: ""
   ## @param proxy.updateStrategy Update strategy type and configuration parameters
   ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy
@@ -1324,7 +1324,7 @@ ingress:
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
     # nginx.ingress.kubernetes.io/backend-protocol: HTTP
-    # nginx.ingress.kubernetes.io/proxy-body-size: 15m
+    # nginx.ingress.kubernetes.io/proxy-body-size: 100m
     # nginx.ingress.kubernetes.io/ssl-redirect: "true"
   hosts:
     - host: dify-example.local

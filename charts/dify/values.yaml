@@ -617,7 +617,7 @@ proxy:
   customReadinessProbe: {}
   ## @param proxy.customStartupProbe Custom startupProbe that overrides the default one
   customStartupProbe: {}
-  ## @param proxy.clientMaxBodySize Custom client_max_body_size param nginx default: 15m
+  ## @param proxy.clientMaxBodySize Custom client_max_body_size param nginx default: 100m
   clientMaxBodySize: ""
   ## @param proxy.workerProcesses Number of worker processes for nginx. Set to 'auto' (string) to automatically detect the number of available CPUs, or specify an integer (e.g., 4) for a fixed number of worker processes.
   workerProcesses: "auto"
@@ -2003,7 +2003,7 @@ ingress:
     # kubernetes.io/ingress.class: nginx
     # kubernetes.io/tls-acme: "true"
     # nginx.ingress.kubernetes.io/backend-protocol: HTTP
-    # nginx.ingress.kubernetes.io/proxy-body-size: 15m
+    # nginx.ingress.kubernetes.io/proxy-body-size: 100m
     # nginx.ingress.kubernetes.io/ssl-redirect: "true"
   hosts:
     - host: dify-example.local
