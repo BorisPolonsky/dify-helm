@@ -56,7 +56,7 @@ graph TB
     %% Beat Pod (Periodic task scheduler)
     BeatPod[📦 Beat Pod<br/>langgenius/dify-api:1.21.0]
 
-    %% Worker External Agents Pod (opt-in)
+    %% Worker External Agents Pod
     WorkerExternalAgentsPod[📦 Worker External Agents Pod<br/>langgenius/dify-api:1.21.0]
 
     %% Sandbox Service

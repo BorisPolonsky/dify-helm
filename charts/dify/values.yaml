@@ -420,7 +420,7 @@ worker:
     annotations: {}
 
 workerExternalAgents:
-  enabled: false
+  enabled: true
   replicas: 1
   resources: {}
   nodeSelector: {}
