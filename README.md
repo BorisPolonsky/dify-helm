@@ -56,6 +56,9 @@ graph TB
     %% Beat Pod (Periodic task scheduler)
     BeatPod[📦 Beat Pod<br/>langgenius/dify-api:1.21.0]
 
+    %% Worker External Agents Pod (opt-in)
+    WorkerExternalAgentsPod[📦 Worker External Agents Pod<br/>langgenius/dify-api:1.21.0]
+
     %% Sandbox Service
     SandboxService[🏖️ Sandbox Service<br/>Port: 8194] --> SandboxPod[📦 Sandbox Pod<br/>langgenius/dify-sandbox:0.2.15<br/>Port: 8194]
 
@@ -82,6 +85,15 @@ graph TB
     AgentBackendPod -.->|Plugin invoke| PluginService
     AgentBackendPod -.->|Internal API| APIService
     PluginPod -.->|Plugin internal API| APIService
+
+    %% External Agents (A2A) flow
+    APIPod -.->|A2A enqueue| RedisService
+    WorkerExternalAgentsPod -.->|Celery| RedisService
+    WorkerExternalAgentsPod -.->|SSRF Protection| SSRFService
+    SSRFPod -.->|A2A calls| RemoteA2AAgents
+
+    %% Remote A2A agent endpoints (external dependency of the External Agents feature)
+    RemoteA2AAgents[(🤝 Remote A2A Agent Endpoints)]
 
     %% Data Layer - Databases
     subgraph DataLayer [🗄️ Data Layer]
@@ -115,6 +127,7 @@ graph TB
     %% Storage Connections
     APIPod -.->|File Storage| StorageType
     WorkerPod -.->|File Storage| StorageType
+    WorkerExternalAgentsPod -.->|File Storage| StorageType
     PluginPod -.->|Plugin Storage| StorageType
 
     StorageType --> LocalPVC
@@ -160,10 +173,10 @@ graph TB
     classDef storageClass fill:#e8f5e8,stroke:#2e7d32,stroke-width:2px
     classDef externalClass fill:#fff3e0,stroke:#ef6c00,stroke-width:2px
 
-    class APIPod,WebPod,WorkerPod,BeatPod,SandboxPod,SSRFPod,PluginPod,AgentBackendPod,LocalSandboxPod podClass
+    class APIPod,WebPod,WorkerPod,BeatPod,WorkerExternalAgentsPod,SandboxPod,SSRFPod,PluginPod,AgentBackendPod,LocalSandboxPod podClass
     class APIService,WebService,SandboxService,SSRFService,PluginService,ProxyService,AgentBackendService,LocalSandboxService serviceClass
     class PostgresService,RedisService,VectorDBService,WeaviateDB,QdrantDB,MilvusDB,PGVectorDB storageClass
-    class ExternalDB,ExternalRedis,ExternalVector,ExternalStorage,ExternalE2B,S3Storage,AzureStorage,GCSStorage,MarketplaceAPI externalClass
+    class ExternalDB,ExternalRedis,ExternalVector,ExternalStorage,ExternalE2B,RemoteA2AAgents,S3Storage,AzureStorage,GCSStorage,MarketplaceAPI externalClass
 ```
 
 ### Traffic Routing Rules
