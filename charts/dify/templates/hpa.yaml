@@ -100,6 +100,40 @@ spec:
     {{- end }}
 {{- end }}
 
+{{- if and .Values.workerExternalAgents.enabled .Values.workerExternalAgents.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ template "dify.workerExternalAgents.fullname" . }}
+  labels:
+{{ include "dify.labels" . | indent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ template "dify.workerExternalAgents.fullname" . }}
+  minReplicas: {{ .Values.workerExternalAgents.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.workerExternalAgents.autoscaling.maxReplicas }}
+  metrics:
+    {{- if .Values.workerExternalAgents.autoscaling.targetCPUUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.workerExternalAgents.autoscaling.targetCPUUtilizationPercentage }}
+    {{- end }}
+    {{- if .Values.workerExternalAgents.autoscaling.targetMemoryUtilizationPercentage }}
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.workerExternalAgents.autoscaling.targetMemoryUtilizationPercentage }}
+    {{- end }}
+{{- end }}
+
 {{- if .Values.sandbox.autoscaling.enabled }}
 ---
 apiVersion: autoscaling/v2

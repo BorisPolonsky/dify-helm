@@ -40,6 +40,14 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- end -}}
 
 {{/*
+Create a default fully qualified external agents name.
+We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
+*/}}
+{{- define "dify.workerExternalAgents.fullname" -}}
+{{ template "dify.fullname" . }}-external-agents
+{{- end -}}
+
+{{/*
 Create a default fully qualified celery beat name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 */}}
@@ -215,6 +223,17 @@ Create the name of the service account to use for the Dify Worker
     {{ default (include "dify.worker.fullname" .) .Values.worker.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.worker.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Create the name of the service account to use for the Dify External Agents
+*/}}
+{{- define "dify.workerExternalAgents.serviceAccountName" -}}
+{{- if .Values.workerExternalAgents.serviceAccount.create -}}
+    {{ default (include "dify.workerExternalAgents.fullname" .) .Values.workerExternalAgents.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.workerExternalAgents.serviceAccount.name }}
 {{- end -}}
 {{- end -}}
 

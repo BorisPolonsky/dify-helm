@@ -24,6 +24,10 @@ FILES_URL: {{ .Values.global.filesDomain | quote }}
 # Example: https://api.dify.ai
 TRIGGER_URL: {{ .Values.global.triggerDomain | quote }}
 DEPLOYMENT_EDITION: {{ .Values.global.edition | quote }}
+{{- if .Values.workerExternalAgents.enabled }}
+# External agents (dedicated A2A worker)
+EXTERNAL_AGENTS_ENABLED: "true"
+{{- end }}
 {{- end }}
 
 {{- define "dify.api.config" -}}
@@ -120,6 +124,66 @@ ENABLE_COLLABORATION_MODE: {{ .Values.apiWebsocket.enabled | quote }}
 MODE: worker
 
 # The Celery worker for processing the queue.
+
+# --- All the configurations below are the same as those in the 'api' service. ---
+{{ include "dify.common.config" . }}
+# A secret key that is used for securely signing the session cookie and encrypting sensitive information on the database. You can generate a strong key using `openssl rand -base64 42`.
+# same as the API service
+# SECRET_KEY: {{ .Values.global.appSecretKey }}
+# The configurations of postgres database connection.
+# It is consistent with the configuration in the 'db' service below.
+{{ include "dify.db.config" . }}
+
+# The configurations of redis cache connection.
+{{ include "dify.redis.config" . }}
+# The configurations of celery broker.
+{{ include "dify.celery.config" . }}
+# The configurations of celery backend
+CELERY_BACKEND: redis
+{{ include "dify.storage.config" . }}
+# The Vector store configurations.
+{{ include "dify.vectordb.config" . }}
+{{ include "dify.mail.config" . }}
+{{- if .Values.pluginDaemon.enabled }}
+PLUGIN_DAEMON_URL: http://{{ template "dify.pluginDaemon.fullname" .}}:{{ .Values.pluginDaemon.service.ports.daemon }}
+{{- end }}
+{{- if .Values.agentBackend.enabled }}
+AGENT_BACKEND_BASE_URL: http://{{ template "dify.agentBackend.fullname" .}}:{{ .Values.agentBackend.service.port }}
+{{- end }}
+{{- include "dify.marketplace.config" . }}
+
+{{- if .Values.api.otel.enabled }}
+# OpenTelemetry configuration
+ENABLE_OTEL: {{ .Values.api.otel.enabled | toString | quote }}
+{{- if .Values.api.otel.traceEndpoint }}
+OTLP_TRACE_ENDPOINT: {{ .Values.api.otel.traceEndpoint | quote }}
+{{- end }}
+{{- if .Values.api.otel.metricEndpoint }}
+OTLP_METRIC_ENDPOINT: {{ .Values.api.otel.metricEndpoint | quote }}
+{{- end }}
+OTLP_BASE_ENDPOINT: {{ .Values.api.otel.baseEndpoint | quote }}
+{{- if .Values.api.otel.exporterProtocol }}
+OTEL_EXPORTER_OTLP_PROTOCOL: {{ .Values.api.otel.exporterProtocol | quote }}
+{{- end }}
+OTEL_EXPORTER_TYPE: {{ .Values.api.otel.exporterType | quote }}
+OTEL_SAMPLING_RATE: {{ .Values.api.otel.samplingRate | toString | quote }}
+OTEL_BATCH_EXPORT_SCHEDULE_DELAY: {{ .Values.api.otel.batchExportScheduleDelay | toString | quote }}
+OTEL_MAX_QUEUE_SIZE: {{ .Values.api.otel.maxQueueSize | toString | quote }}
+OTEL_MAX_EXPORT_BATCH_SIZE: {{ .Values.api.otel.maxExportBatchSize | toString | quote }}
+OTEL_METRIC_EXPORT_INTERVAL: {{ .Values.api.otel.metricExportInterval | toString | quote }}
+OTEL_BATCH_EXPORT_TIMEOUT: {{ .Values.api.otel.batchExportTimeout | toString | quote }}
+OTEL_METRIC_EXPORT_TIMEOUT: {{ .Values.api.otel.metricExportTimeout | toString | quote }}
+{{- end }}
+
+{{- if .Values.sandbox.enabled }}
+CODE_EXECUTION_ENDPOINT: http://{{ template "dify.sandbox.fullname" .}}:{{ .Values.sandbox.service.port }}
+{{- end }}
+
+{{- end }}
+
+{{- define "dify.workerExternalAgents.config" -}}
+# external agents worker service
+MODE: external_agent_worker
 
 # --- All the configurations below are the same as those in the 'api' service. ---
 {{ include "dify.common.config" . }}

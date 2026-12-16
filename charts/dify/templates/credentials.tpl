@@ -55,6 +55,36 @@ OTLP_API_KEY: {{ .Values.api.otel.apiKey | b64enc | quote }}
 {{- end }}
 {{- end }}
 
+{{- define "dify.workerExternalAgents.credentials" -}}
+SECRET_KEY: {{ .Values.global.appSecretKey | b64enc | quote }}
+{{- if .Values.sandbox.enabled }}
+CODE_EXECUTION_API_KEY: {{ .Values.sandbox.auth.apiKey | default .Values.global.internalApiKey | b64enc | quote }}
+{{- end }}
+# The configurations of postgres database connection.
+# It is consistent with the configuration in the 'db' service below.
+{{ include "dify.db.credentials" . }}
+
+# The configurations of redis cache connection.
+{{ include "dify.redis.credentials" . }}
+# The configurations of celery broker.
+{{ include "dify.celery.credentials" . }}
+
+{{ include "dify.storage.credentials" . }}
+# The Vector store configurations.
+{{ include "dify.vectordb.credentials" . }}
+{{ include "dify.mail.credentials" . }}
+{{- if .Values.pluginDaemon.enabled }}
+PLUGIN_DAEMON_KEY: {{ .Values.pluginDaemon.auth.serverKey | default .Values.global.internalApiKey | b64enc | quote }}
+INNER_API_KEY_FOR_PLUGIN: {{ .Values.api.auth.internalApiKey | default .Values.global.internalApiKey | b64enc | quote }}
+{{- end }}
+{{- if .Values.agentBackend.enabled }}
+AGENT_BACKEND_API_TOKEN: {{ .Values.agentBackend.auth.apiToken | default .Values.global.internalApiKey | b64enc | quote }}
+{{- end }}
+{{- if and .Values.api.otel.enabled (not .Values.externalSecret.enabled) }}
+OTLP_API_KEY: {{ .Values.api.otel.apiKey | b64enc | quote }}
+{{- end }}
+{{- end }}
+
 {{- define "dify.web.credentials" -}}
 {{- end }}
 
