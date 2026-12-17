@@ -82,7 +82,11 @@ spec:
             - configMapRef:
                 name: {{ template "dify.workerExternalAgents.fullname" . }}
             - secretRef:
+              {{- if and .Values.externalSecret.enabled .Values.externalSecret.worker.enabled }}
+                name: {{ template "dify.worker.fullname" . }}
+              {{- else }}
                 name: {{ template "dify.workerExternalAgents.fullname" . }}
+              {{- end }}
           resources:
             {{- toYaml .Values.workerExternalAgents.resources | nindent 14 }}
       {{- end }}
@@ -120,7 +124,11 @@ spec:
             - configMapRef:
                 name: {{ template "dify.workerExternalAgents.fullname" . }}
             - secretRef:
+              {{- if and .Values.externalSecret.enabled .Values.externalSecret.worker.enabled }}
+                name: {{ template "dify.worker.fullname" . }}
+              {{- else }}
                 name: {{ template "dify.workerExternalAgents.fullname" . }}
+              {{- end }}
           resources:
             {{- toYaml .Values.workerExternalAgents.resources | nindent 14 }}
           volumeMounts:
