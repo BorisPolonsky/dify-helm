@@ -2460,9 +2460,9 @@ externalSecret:
     data:
       CELERY_BROKER_URL: "redis://:{{ .REDIS_PASSWORD }}@redis:6379/1"
 
-  # Configuration for worker secret
+  # Configuration for the shared Celery workers secret (worker, beat, external-agents worker)
   worker:
-    # Whether to create ExternalSecret for worker
+    # Whether to create the ExternalSecret shared by the Celery workers
     enabled: true
     # Remote references for external secret store
     remoteRefs:

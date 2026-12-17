@@ -401,9 +401,9 @@ externalSecret:
     data:
       CELERY_BROKER_URL: "redis://{{ .REDIS_USERNAME }}:{{ .REDIS_PASSWORD }}@redis-master:6379/1"
 
-  # Configuration for worker secret
+  # Configuration for the shared Celery workers secret (worker, beat, external-agents worker)
   worker:
-    # Whether to create ExternalSecret for worker
+    # Whether to create the ExternalSecret shared by the Celery workers
     enabled: true
     # Refresh interval for the ExternalSecret
     refreshInterval: "15m"

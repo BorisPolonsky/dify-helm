@@ -30,7 +30,6 @@ spec:
     metadata:
       annotations:
         checksum/external-agents-config: {{ include (print $.Template.BasePath "/worker-external-agents-config.yaml") . | sha256sum }}
-        checksum/external-agents-secret: {{ include (print $.Template.BasePath "/worker-external-agents-secret.yaml") . | sha256sum }}
         {{- include "dify.ud.annotations" . | nindent 8 }}
       labels:
         {{- include "dify.selectorLabels" . | nindent 8 }}
@@ -82,7 +81,7 @@ spec:
             - configMapRef:
                 name: {{ template "dify.workerExternalAgents.fullname" . }}
             - secretRef:
-                name: {{ template "dify.workerExternalAgents.fullname" . }}
+                name: {{ template "dify.worker.fullname" . }}
           resources:
             {{- toYaml .Values.workerExternalAgents.resources | nindent 14 }}
       {{- end }}
@@ -120,7 +119,7 @@ spec:
             - configMapRef:
                 name: {{ template "dify.workerExternalAgents.fullname" . }}
             - secretRef:
-                name: {{ template "dify.workerExternalAgents.fullname" . }}
+                name: {{ template "dify.worker.fullname" . }}
           resources:
             {{- toYaml .Values.workerExternalAgents.resources | nindent 14 }}
           volumeMounts:
