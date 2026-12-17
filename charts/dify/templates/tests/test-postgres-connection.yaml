@@ -23,8 +23,14 @@ spec:
             - sh
             - -c
             - |
+              deadline=$(( $(date +%s) + 45 ))
               until PGPASSWORD=$DB_PASSWORD pg_isready -h $DB_HOST -U $DB_USERNAME -d $DB_DATABASE ; do
-                echo "Waiting for PostgreSQL sequence to be available..."
+                if [ "$(date +%s)" -ge "$deadline" ]; then
+                  echo "ERROR: PostgreSQL at $DB_HOST:$DB_PORT not ready after 45s"
+                  pg_isready -h $DB_HOST -U $DB_USERNAME -d $DB_DATABASE 2>&1 || true
+                  exit 1
+                fi
+                echo "Waiting for PostgreSQL service to be available..."
                 sleep 1
               done
               echo "PostgreSQL is ready."
