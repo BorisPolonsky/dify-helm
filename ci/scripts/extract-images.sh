@@ -66,7 +66,7 @@ DEPENDENCY_IMAGES=(
 # Common utility images
 UTILITY_IMAGES=(
     "busybox:latest"
-    "curlimages/curl:latest"
+    "curlimages/curl:8.11.1"
 )
 
 # Combine all images
