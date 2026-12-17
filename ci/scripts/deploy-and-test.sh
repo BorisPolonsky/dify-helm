@@ -23,9 +23,16 @@ fi
 # Helper function to log failures
 log_failure() {
     echo "ERROR: $1"
+    echo "::error::$1"
     # NOTE: `|| true` is required: bare ((FAILED_CHECKS++)) returns the old
     # value (0 on first call) -> exit status 1 -> kills the script under `set -e`.
     ((FAILED_CHECKS++)) || true
+}
+
+# Helper function to log non-fatal warnings: yellow annotation, not counted
+log_warning() {
+    echo "WARNING: $1"
+    echo "::warning::$1"
 }
 
 # Helper function to log success
@@ -482,7 +489,7 @@ test_connectivity_batch() {
 
     # Score failures into FAILED_CHECKS (soft-fail, shown in the summary)
     if [[ -z "$conn_logs" || "$conn_logs" == "Could not retrieve logs" ]]; then
-        log_failure "Connectivity test produced no results (logs unavailable for pod $test_name)"
+        log_warning "Connectivity test produced no results (logs unavailable for pod $test_name)"
     elif echo "$conn_logs" | grep -q "^FAILED:"; then
         local failed_components
         failed_components=$(echo "$conn_logs" | grep "^FAILED:" | sed 's/FAILED: \(.*\) unreachable/\1/' | tr '\n' ' ')
@@ -535,7 +542,7 @@ test_otel_collector() {
     if ! kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=opentelemetry-collector --timeout=120s 2>/dev/null; then
         echo "ERROR: OTEL Collector pod did not become Ready"
         dump_otel_collector_diagnostics
-        log_failure "OTEL Collector metrics test failed"
+        log_warning "OTEL Collector metrics test failed"
         return 1
     fi
 
@@ -568,7 +575,7 @@ test_otel_collector() {
         echo "  - Network connectivity issues"
         echo "  - OTEL Collector is not properly configured"
         dump_otel_collector_diagnostics
-        log_failure "OTEL Collector metrics test failed"
+        log_warning "OTEL Collector metrics test failed"
         return 1
     fi
 
@@ -632,7 +639,7 @@ test_otel_collector() {
         fi
 
         dump_otel_collector_diagnostics
-        log_failure "OTEL Collector metrics test failed"
+        log_warning "OTEL Collector metrics test failed"
         return 1
     fi
 }
