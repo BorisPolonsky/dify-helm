@@ -79,7 +79,7 @@ jobs:
           EXTRACTED_IMAGES=$(ci/scripts/extract-images.sh values-eso.yaml github-actions 2>/dev/null)
 
           # Add additional images for ESO scenarios
-          ADDITIONAL_IMAGES="hashicorp/vault:1.20.4 bitnamilegacy/minio:2025.7.23-debian-12-r3 cr.weaviate.io/semitechnologies/weaviate:1.39.13 bitnamilegacy/elasticsearch:8.14.3 ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.136.0"
+          ADDITIONAL_IMAGES="hashicorp/vault:1.20.4 bitnamilegacy/minio:2025.7.23-debian-12-r3 cr.weaviate.io/semitechnologies/weaviate:1.39.13 bitnamilegacy/elasticsearch:8.14.3-debian-12-r4 ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.136.0"
 
           # Combine extracted and additional images
           ALL_IMAGES="$EXTRACTED_IMAGES $ADDITIONAL_IMAGES"
@@ -94,7 +94,7 @@ jobs:
           echo "hashicorp/vault:1.20.4"
           echo "bitnamilegacy/minio:2025.7.23-debian-12-r3"
           echo "cr.weaviate.io/semitechnologies/weaviate:1.39.13"
-          echo "bitnamilegacy/elasticsearch:8.14.3"
+          echo "bitnamilegacy/elasticsearch:8.14.3-debian-12-r4"
           echo "ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-k8s:0.136.0"
 
           IMAGE_COUNT=$(echo "$ALL_IMAGES" | wc -w)
@@ -392,21 +392,41 @@ jobs:
         if: matrix.use_external_es
         run: |
           echo "Installing Elasticsearch for vector database testing..."
+          # NOTE: keep these settings self-consistent:
+          # - image.tag must match the tag cached in prepare-images, otherwise
+          #   the pre-pulled image never hits and we pull from the archived
+          #   bitnamilegacy repo at runtime.
+          # - resources: default preset "small" (512Mi/768Mi) with the default
+          #   128m heap. "nano" (128Mi/192Mi) OOMKills the JVM.
+          # - masterOnly=false so the single master node can hold data
+          #   (data/coordinating/ingest replicaCount=0 otherwise leaves no
+          #   data node and index creation fails later).
+          # - no auth flag: chart 21.3.6 has no top-level `auth`; security
+          #   stays disabled and Dify talks plain HTTP (see values file).
           helm install external-elasticsearch bitnami/elasticsearch \
             --version 21.3.6 \
             --set image.repository="bitnamilegacy/elasticsearch" \
-            --set auth.elasticPassword="elasticsearch123456" \
+            --set image.tag="8.14.3-debian-12-r4" \
             --set master.replicaCount=1 \
+            --set master.masterOnly=false \
             --set data.replicaCount=0 \
             --set coordinating.replicaCount=0 \
             --set ingest.replicaCount=0 \
             --set master.persistence.enabled=false \
-            --set master.resourcesPreset="nano" \
             --set service.type="ClusterIP" \
             --set service.ports.restAPI=9200 \
             --set sysctlImage.enabled=false \
             --wait \
-            --timeout 300s
+            --timeout 600s
+
+      - name: Debug Elasticsearch install
+        if: failure() && matrix.use_external_es
+        run: |
+          kubectl get pods -o wide
+          kubectl describe pod -l app.kubernetes.io/instance=external-elasticsearch || true
+          kubectl logs -l app.kubernetes.io/instance=external-elasticsearch --all-containers=true --tail=200 --request-timeout=15s || true
+          helm get values external-elasticsearch -a || true
+          minikube image ls | grep -i elasticsearch || true
 
       - name: Install OTEL Collector
         if: matrix.use_otel_collector
