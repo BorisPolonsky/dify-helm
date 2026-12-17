@@ -35,6 +35,13 @@ log_warning() {
     echo "::warning::$1"
 }
 
+# Fatal error: plain message, then exit 1. The failed step is the CI signal,
+# so no annotation and no FAILED_CHECKS bookkeeping.
+log_fatal() {
+    echo "ERROR: $1"
+    exit 1
+}
+
 # Helper function to log success
 log_success() {
     echo "SUCCESS: $1"
@@ -46,14 +53,12 @@ check_prerequisites() {
 
     # Check if kubectl is working
     if ! kubectl cluster-info >/dev/null 2>&1; then
-        log_failure "kubectl is not working or cluster is not accessible"
-        exit 1
+        log_fatal "kubectl is not working or cluster is not accessible"
     fi
 
     # Check if helm is available
     if ! command -v helm >/dev/null 2>&1; then
-        log_failure "helm command not found"
-        exit 1
+        log_fatal "helm command not found"
     fi
 
     # Check if namespace exists
@@ -66,31 +71,27 @@ check_prerequisites() {
     if [[ "$VALUES_FILE" == *"eso"* ]]; then
         echo "INFO: Checking External Secrets Operator..."
         if ! kubectl get crd externalsecrets.external-secrets.io >/dev/null 2>&1; then
-            log_failure "External Secrets Operator CRD not found - ESO not installed"
-            exit 1
+            log_fatal "External Secrets Operator CRD not found - ESO not installed"
         fi
 
         # Check if ESO pods are running
         local eso_pods=$(kubectl get pods -n external-secrets-system -l app.kubernetes.io/name=external-secrets -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || echo "")
         if [[ -z "$eso_pods" ]]; then
-            log_failure "External Secrets Operator pods not found"
-            exit 1
+            log_fatal "External Secrets Operator pods not found"
         fi
 
         # Check if ClusterSecretStore exists
         if ! kubectl get clustersecretstore default-secret-store >/dev/null 2>&1; then
-            log_failure "ClusterSecretStore 'default-secret-store' not found"
             echo "HINT: Please run: ci/scripts/create-test-clustersecretstore.sh"
-            exit 1
+            log_fatal "ClusterSecretStore 'default-secret-store' not found"
         fi
 
         # Check ClusterSecretStore status
         local css_status=$(kubectl get clustersecretstore default-secret-store -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || echo "Unknown")
         if [[ "$css_status" != "True" ]]; then
-            log_failure "ClusterSecretStore is not ready (status: $css_status)"
             echo "INFO: ClusterSecretStore details:"
             kubectl describe clustersecretstore default-secret-store
-            exit 1
+            log_fatal "ClusterSecretStore is not ready (status: $css_status)"
         fi
 
         log_success "External Secrets Operator prerequisites met"
@@ -100,9 +101,8 @@ check_prerequisites() {
     if [[ "$VALUES_FILE" == *"external-pg"* ]]; then
         echo "INFO: Checking external PostgreSQL prerequisites..."
         if ! kubectl get service external-postgres-postgresql >/dev/null 2>&1; then
-            log_failure "External PostgreSQL service not found"
             echo "HINT: Please run: ci/scripts/setup-external-postgres-dns.sh"
-            exit 1
+            log_fatal "External PostgreSQL service not found"
         fi
         log_success "External PostgreSQL prerequisites met"
     fi
