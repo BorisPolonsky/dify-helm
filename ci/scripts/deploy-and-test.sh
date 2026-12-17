@@ -23,7 +23,9 @@ fi
 # Helper function to log failures
 log_failure() {
     echo "ERROR: $1"
-    ((FAILED_CHECKS++))
+    # NOTE: `|| true` is required: bare ((FAILED_CHECKS++)) returns the old
+    # value (0 on first call) -> exit status 1 -> kills the script under `set -e`.
+    ((FAILED_CHECKS++)) || true
 }
 
 # Helper function to log success
@@ -473,8 +475,22 @@ test_connectivity_batch() {
     # Get the curl output
     echo "INFO: Connectivity test results:"
     echo "================================"
-    kubectl logs "$test_name" -n "$NAMESPACE" 2>/dev/null || echo "Could not retrieve logs"
+    local conn_logs
+    conn_logs=$(kubectl logs "$test_name" -n "$NAMESPACE" 2>/dev/null || echo "Could not retrieve logs")
+    echo "$conn_logs"
     echo "================================"
+
+    # Score failures into FAILED_CHECKS (soft-fail, shown in the summary)
+    if [[ -z "$conn_logs" || "$conn_logs" == "Could not retrieve logs" ]]; then
+        log_failure "Connectivity test produced no results (logs unavailable for pod $test_name)"
+    elif echo "$conn_logs" | grep -q "^FAILED:"; then
+        local failed_components
+        failed_components=$(echo "$conn_logs" | grep "^FAILED:" | sed 's/FAILED: \(.*\) unreachable/\1/' | tr '\n' ' ')
+        log_failure "Connectivity test failed for: $failed_components"
+    fi
+
+    # Clean up the completed test pod
+    kubectl delete pod "$test_name" -n "$NAMESPACE" --ignore-not-found=true >/dev/null 2>&1 || true
 
     set -e
 
@@ -731,6 +747,7 @@ check_secrets_and_configs
 echo "INFO: Running Helm tests..."
 if ! helm test "$RELEASE_NAME" -n "$NAMESPACE" --timeout 300s; then
     echo "WARNING: Helm tests failed (this may not be critical)"
+    log_failure "Helm tests failed"
     # Show test pod logs
     # NOTE: this block runs at top level, so `local` cannot be used here
     # (a previous `local` usage aborted the script under `set -e` and hid the logs).
