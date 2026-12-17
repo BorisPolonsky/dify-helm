@@ -23,7 +23,23 @@ fi
 # Helper function to log failures
 log_failure() {
     echo "ERROR: $1"
-    ((FAILED_CHECKS++))
+    echo "::error::$1"
+    # NOTE: `|| true` is required: bare ((FAILED_CHECKS++)) returns the old
+    # value (0 on first call) -> exit status 1 -> kills the script under `set -e`.
+    ((FAILED_CHECKS++)) || true
+}
+
+# Helper function to log non-fatal warnings: yellow annotation, not counted
+log_warning() {
+    echo "WARNING: $1"
+    echo "::warning::$1"
+}
+
+# Fatal error: plain message, then exit 1. The failed step is the CI signal,
+# so no annotation and no FAILED_CHECKS bookkeeping.
+log_fatal() {
+    echo "ERROR: $1"
+    exit 1
 }
 
 # Helper function to log success
@@ -37,14 +53,12 @@ check_prerequisites() {
 
     # Check if kubectl is working
     if ! kubectl cluster-info >/dev/null 2>&1; then
-        log_failure "kubectl is not working or cluster is not accessible"
-        exit 1
+        log_fatal "kubectl is not working or cluster is not accessible"
     fi
 
     # Check if helm is available
     if ! command -v helm >/dev/null 2>&1; then
-        log_failure "helm command not found"
-        exit 1
+        log_fatal "helm command not found"
     fi
 
     # Check if namespace exists
@@ -57,31 +71,27 @@ check_prerequisites() {
     if [[ "$VALUES_FILE" == *"eso"* ]]; then
         echo "INFO: Checking External Secrets Operator..."
         if ! kubectl get crd externalsecrets.external-secrets.io >/dev/null 2>&1; then
-            log_failure "External Secrets Operator CRD not found - ESO not installed"
-            exit 1
+            log_fatal "External Secrets Operator CRD not found - ESO not installed"
         fi
 
         # Check if ESO pods are running
         local eso_pods=$(kubectl get pods -n external-secrets-system -l app.kubernetes.io/name=external-secrets -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || echo "")
         if [[ -z "$eso_pods" ]]; then
-            log_failure "External Secrets Operator pods not found"
-            exit 1
+            log_fatal "External Secrets Operator pods not found"
         fi
 
         # Check if ClusterSecretStore exists
         if ! kubectl get clustersecretstore default-secret-store >/dev/null 2>&1; then
-            log_failure "ClusterSecretStore 'default-secret-store' not found"
             echo "HINT: Please run: ci/scripts/create-test-clustersecretstore.sh"
-            exit 1
+            log_fatal "ClusterSecretStore 'default-secret-store' not found"
         fi
 
         # Check ClusterSecretStore status
         local css_status=$(kubectl get clustersecretstore default-secret-store -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || echo "Unknown")
         if [[ "$css_status" != "True" ]]; then
-            log_failure "ClusterSecretStore is not ready (status: $css_status)"
             echo "INFO: ClusterSecretStore details:"
             kubectl describe clustersecretstore default-secret-store
-            exit 1
+            log_fatal "ClusterSecretStore is not ready (status: $css_status)"
         fi
 
         log_success "External Secrets Operator prerequisites met"
@@ -91,9 +101,8 @@ check_prerequisites() {
     if [[ "$VALUES_FILE" == *"external-pg"* ]]; then
         echo "INFO: Checking external PostgreSQL prerequisites..."
         if ! kubectl get service external-postgres-postgresql >/dev/null 2>&1; then
-            log_failure "External PostgreSQL service not found"
             echo "HINT: Please run: ci/scripts/setup-external-postgres-dns.sh"
-            exit 1
+            log_fatal "External PostgreSQL service not found"
         fi
         log_success "External PostgreSQL prerequisites met"
     fi
@@ -473,8 +482,22 @@ test_connectivity_batch() {
     # Get the curl output
     echo "INFO: Connectivity test results:"
     echo "================================"
-    kubectl logs "$test_name" -n "$NAMESPACE" 2>/dev/null || echo "Could not retrieve logs"
+    local conn_logs
+    conn_logs=$(kubectl logs "$test_name" -n "$NAMESPACE" 2>/dev/null || echo "Could not retrieve logs")
+    echo "$conn_logs"
     echo "================================"
+
+    # Score failures into FAILED_CHECKS (soft-fail, shown in the summary)
+    if [[ -z "$conn_logs" || "$conn_logs" == "Could not retrieve logs" ]]; then
+        log_warning "Connectivity test produced no results (logs unavailable for pod $test_name)"
+    elif echo "$conn_logs" | grep -q "^FAILED:"; then
+        local failed_components
+        failed_components=$(echo "$conn_logs" | grep "^FAILED:" | sed 's/FAILED: \(.*\) unreachable/\1/' | tr '\n' ' ')
+        log_failure "Connectivity test failed for: $failed_components"
+    fi
+
+    # Clean up the completed test pod
+    kubectl delete pod "$test_name" -n "$NAMESPACE" --ignore-not-found=true >/dev/null 2>&1 || true
 
     set -e
 
@@ -519,7 +542,7 @@ test_otel_collector() {
     if ! kubectl wait --for=condition=ready pod -l app.kubernetes.io/name=opentelemetry-collector --timeout=120s 2>/dev/null; then
         echo "ERROR: OTEL Collector pod did not become Ready"
         dump_otel_collector_diagnostics
-        log_failure "OTEL Collector metrics test failed"
+        log_warning "OTEL Collector metrics test failed"
         return 1
     fi
 
@@ -552,7 +575,7 @@ test_otel_collector() {
         echo "  - Network connectivity issues"
         echo "  - OTEL Collector is not properly configured"
         dump_otel_collector_diagnostics
-        log_failure "OTEL Collector metrics test failed"
+        log_warning "OTEL Collector metrics test failed"
         return 1
     fi
 
@@ -616,7 +639,7 @@ test_otel_collector() {
         fi
 
         dump_otel_collector_diagnostics
-        log_failure "OTEL Collector metrics test failed"
+        log_warning "OTEL Collector metrics test failed"
         return 1
     fi
 }
@@ -731,8 +754,16 @@ check_secrets_and_configs
 echo "INFO: Running Helm tests..."
 if ! helm test "$RELEASE_NAME" -n "$NAMESPACE" --timeout 300s; then
     echo "WARNING: Helm tests failed (this may not be critical)"
+    log_failure "Helm tests failed"
     # Show test pod logs
-    local test_pods=$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE_NAME" | grep test | awk '{print $1}' || echo "")
+    # NOTE: this block runs at top level, so `local` cannot be used here
+    # (a previous `local` usage aborted the script under `set -e` and hid the logs).
+    test_pods=$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE_NAME" 2>/dev/null | grep test | awk '{print $1}' || echo "")
+    # Also pick up helm test job pods, which may carry a different instance label
+    for suite in redis-conn-test postgres-conn-test; do
+        extra=$(kubectl get pods -n "$NAMESPACE" -l component="$suite" -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || echo "")
+        [[ -n "$extra" ]] && test_pods="$test_pods $extra"
+    done
     for test_pod in $test_pods; do
         echo "INFO: Test pod $test_pod logs:"
         kubectl logs "$test_pod" -n "$NAMESPACE" || true

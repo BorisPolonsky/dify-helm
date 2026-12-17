@@ -107,8 +107,18 @@ spec:
               fi
               {{- else }}
               # Test connection under standard Redis setup
-              echo "Testing Redis connection at $REDIS_PORT:$REDIS_PORT..."
-              until redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -a "$REDIS_PASSWORD" ping | grep -q PONG; do
+              echo "Testing Redis connection at $REDIS_HOST:$REDIS_PORT..."
+              # Bounded retry: fail fast with diagnostics instead of looping forever.
+              deadline=$(( $(date +%s) + 45 ))
+              until redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -a "$REDIS_PASSWORD" ping 2>/dev/null | grep -q PONG; do
+                if [ "$(date +%s)" -ge "$deadline" ]; then
+                  echo "ERROR: Redis at $REDIS_HOST:$REDIS_PORT not ready after 45s"
+                  echo "--- redis-cli output (with auth) ---"
+                  redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" -a "$REDIS_PASSWORD" ping 2>&1 || true
+                  echo "--- redis-cli output (no auth) ---"
+                  redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping 2>&1 || true
+                  exit 1
+                fi
                 echo "Waiting for Redis service to be available..."
                 sleep 1
               done
