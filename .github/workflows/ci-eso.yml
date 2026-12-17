@@ -130,6 +130,7 @@ jobs:
   test-matrix:
     needs: prepare-images
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -234,6 +235,8 @@ jobs:
         uses: medyagh/setup-minikube@latest
         with:
           cache: true
+          cpus: "3"
+          memory: "10g"
 
       - name: Setup Helm
         uses: azure/setup-helm@v4
@@ -377,6 +380,7 @@ jobs:
           helm install test-redis bitnami/redis \
             --version 16.13.2 \
             --set image.repository="bitnamilegacy/redis" \
+            --set architecture=standalone \
             --set auth.password="difyai123456" \
             --set master.persistence.enabled=false \
             --set replica.replicaCount=0 \
@@ -397,6 +401,7 @@ jobs:
             --set coordinating.replicaCount=0 \
             --set ingest.replicaCount=0 \
             --set master.persistence.enabled=false \
+            --set master.resourcesPreset="nano" \
             --set service.type="ClusterIP" \
             --set service.ports.restAPI=9200 \
             --set sysctlImage.enabled=false \
