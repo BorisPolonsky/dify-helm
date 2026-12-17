@@ -732,7 +732,14 @@ echo "INFO: Running Helm tests..."
 if ! helm test "$RELEASE_NAME" -n "$NAMESPACE" --timeout 300s; then
     echo "WARNING: Helm tests failed (this may not be critical)"
     # Show test pod logs
-    local test_pods=$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE_NAME" | grep test | awk '{print $1}' || echo "")
+    # NOTE: this block runs at top level, so `local` cannot be used here
+    # (a previous `local` usage aborted the script under `set -e` and hid the logs).
+    test_pods=$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE_NAME" 2>/dev/null | grep test | awk '{print $1}' || echo "")
+    # Also pick up helm test job pods, which may carry a different instance label
+    for suite in redis-conn-test postgres-conn-test; do
+        extra=$(kubectl get pods -n "$NAMESPACE" -l component="$suite" -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || echo "")
+        [[ -n "$extra" ]] && test_pods="$test_pods $extra"
+    done
     for test_pod in $test_pods; do
         echo "INFO: Test pod $test_pod logs:"
         kubectl logs "$test_pod" -n "$NAMESPACE" || true
