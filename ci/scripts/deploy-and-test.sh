@@ -144,7 +144,7 @@ show_deployment_progress() {
         echo "ERROR: Failed pods: $failed_pods"
         for pod in $failed_pods; do
             echo "INFO: Logs for failed pod: $pod"
-            kubectl logs "$pod" -n "$NAMESPACE" --tail=50 || true
+            kubectl logs "$pod" -n "$NAMESPACE" --tail=50 --request-timeout=15s || true
         done
     fi
 
@@ -156,9 +156,9 @@ show_deployment_progress() {
             echo "INFO: ========================================"
             echo "INFO: Logs for CrashLoopBackOff pod: $pod"
             echo "INFO: ========================================"
-            kubectl logs "$pod" -n "$NAMESPACE" --tail=100 || true
+            kubectl logs "$pod" -n "$NAMESPACE" --tail=100 --request-timeout=15s || true
             echo "INFO: Previous container logs for pod: $pod"
-            kubectl logs "$pod" -n "$NAMESPACE" --previous --tail=50 2>/dev/null || echo "No previous logs available"
+            kubectl logs "$pod" -n "$NAMESPACE" --previous --tail=50 --request-timeout=15s 2>/dev/null || echo "No previous logs available"
             echo "INFO: Pod description for: $pod"
             kubectl describe pod "$pod" -n "$NAMESPACE" | grep -A 20 "Events:" || true
             echo "INFO: ========================================"
@@ -316,7 +316,7 @@ check_external_secrets() {
         echo ""
         echo "INFO: External Secrets Operator controller logs (last 20 lines):"
         echo "================================================================="
-        kubectl logs -n external-secrets-system -l app.kubernetes.io/name=external-secrets --tail=20 || echo "Could not get ESO logs"
+        kubectl logs -n external-secrets-system -l app.kubernetes.io/name=external-secrets --tail=20 --request-timeout=15s || echo "Could not get ESO logs"
     fi
 }
 
@@ -423,11 +423,11 @@ check_pod_health() {
 
         # Show container logs if available
         echo "INFO: Current container logs:"
-        kubectl logs "$pod_name" -n "$NAMESPACE" --tail=100 || true
+        kubectl logs "$pod_name" -n "$NAMESPACE" --tail=100 --request-timeout=15s || true
 
         # Show previous container logs if available
         echo "INFO: Previous container logs:"
-        kubectl logs "$pod_name" -n "$NAMESPACE" --previous --tail=50 2>/dev/null || echo "No previous logs available"
+        kubectl logs "$pod_name" -n "$NAMESPACE" --previous --tail=50 --request-timeout=15s 2>/dev/null || echo "No previous logs available"
 
         return 1
     fi
@@ -470,7 +470,11 @@ test_connectivity_batch() {
     echo "INFO: Running connectivity tests for: $service_list"
 
     # Create single pod with all curl tests
-    kubectl run "$test_name" --image=curlimages/curl --restart=Never -- sh -c "$curl_commands"
+    # Pin the image tag: an unpinned ":latest" makes kubelet default to
+    # imagePullPolicy=Always, which bypasses the minikube image cache and hits
+    # Docker Hub (rate-limit stalls on CI runners). A pinned tag defaults to
+    # IfNotPresent and is served from the cache.
+    kubectl run "$test_name" --image=curlimages/curl:8.11.1 --restart=Never -- sh -c "$curl_commands"
 
     # Wait for pod to complete (much faster than individual waits)
     echo "INFO: Waiting for batch connectivity test to complete..."
@@ -483,7 +487,7 @@ test_connectivity_batch() {
     echo "INFO: Connectivity test results:"
     echo "================================"
     local conn_logs
-    conn_logs=$(kubectl logs "$test_name" -n "$NAMESPACE" 2>/dev/null || echo "Could not retrieve logs")
+    conn_logs=$(kubectl logs "$test_name" -n "$NAMESPACE" --request-timeout=15s 2>/dev/null || echo "Could not retrieve logs")
     echo "$conn_logs"
     echo "================================"
 
@@ -496,8 +500,12 @@ test_connectivity_batch() {
         log_failure "Connectivity test failed for: $failed_components"
     fi
 
-    # Clean up the completed test pod
-    kubectl delete pod "$test_name" -n "$NAMESPACE" --ignore-not-found=true >/dev/null 2>&1 || true
+    # Clean up the completed test pod.
+    # NOTE: --wait=false and --timeout are essential: if the image pull hangs
+    # (e.g. Docker Hub rate limit), the pod sits in ContainerCreating/Terminating
+    # and a blocking delete would stall the whole CI job indefinitely.
+    kubectl delete pod "$test_name" -n "$NAMESPACE" \
+        --ignore-not-found=true --wait=false --timeout=30s >/dev/null 2>&1 || true
 
     set -e
 
@@ -521,10 +529,10 @@ dump_otel_collector_diagnostics() {
         kubectl describe pod "$otel_pod" 2>/dev/null || true
         echo ""
         echo "INFO: Current logs for $otel_pod:"
-        kubectl logs "$otel_pod" --tail=80 2>/dev/null || true
+        kubectl logs "$otel_pod" --tail=80 --request-timeout=15s 2>/dev/null || true
         echo ""
         echo "INFO: Previous logs for $otel_pod (if restarted):"
-        kubectl logs "$otel_pod" --previous --tail=80 2>/dev/null || echo "No previous container logs"
+        kubectl logs "$otel_pod" --previous --tail=80 --request-timeout=15s 2>/dev/null || echo "No previous container logs"
     fi
     echo ""
     echo "INFO: Recent cluster events mentioning otel:"
@@ -758,15 +766,23 @@ if ! helm test "$RELEASE_NAME" -n "$NAMESPACE" --timeout 300s; then
     # Show test pod logs
     # NOTE: this block runs at top level, so `local` cannot be used here
     # (a previous `local` usage aborted the script under `set -e` and hid the logs).
-    test_pods=$(kubectl get pods -n "$NAMESPACE" -l app.kubernetes.io/instance="$RELEASE_NAME" 2>/dev/null | grep test | awk '{print $1}' || echo "")
-    # Also pick up helm test job pods, which may carry a different instance label
+    # NOTE: do NOT grep for "test" in pod names - the release name contains
+    # "dify-test-", which matches every pod in the release and makes this loop
+    # fetch logs for ~11 application pods (slow, and each fetch can hit a
+    # starved kubelet TLS timeout). Select helm test jobs by their component
+    # labels instead ("helm.sh/hook" is an annotation in this chart, not a
+    # label, so it cannot be used in a label selector).
+    test_pods=""
     for suite in redis-conn-test postgres-conn-test; do
         extra=$(kubectl get pods -n "$NAMESPACE" -l component="$suite" -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || echo "")
         [[ -n "$extra" ]] && test_pods="$test_pods $extra"
     done
     for test_pod in $test_pods; do
         echo "INFO: Test pod $test_pod logs:"
-        kubectl logs "$test_pod" -n "$NAMESPACE" || true
+        # --request-timeout is critical: when kubelet is starved the
+        # /containerLogs call can hang indefinitely (TLS handshake timeouts)
+        # and stall the whole CI job.
+        kubectl logs "$test_pod" -n "$NAMESPACE" --request-timeout=15s || true
     done
 else
     echo "SUCCESS: Helm tests passed"
