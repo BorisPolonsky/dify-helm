@@ -1,0 +1,8 @@
+# Shared overrides prepended to every CI scenario by ci/scripts/*.sh.
+# Individual scenario files layer on top of this and the chart defaults.
+# NOTE: a scenario file is not sufficient on its own for a manual helm install;
+# always pass -f ci/values/base.yaml as well.
+postgresql:
+  architecture: standalone
+redis:
+  architecture: standalone

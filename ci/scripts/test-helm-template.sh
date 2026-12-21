@@ -5,18 +5,25 @@ VALUES_FILE="${1:-values.yaml}"
 TEST_NAME="${2:-Helm Template Test}"
 
 echo "INFO: Testing Helm template rendering for: $TEST_NAME"
-echo "INFO: Using values file: $VALUES_FILE"
+echo "INFO: Using values files: ci/values/base.yaml, ci/values/$VALUES_FILE"
 
-# Ensure values file exists
+# Ensure values files exist
+if [[ ! -f "ci/values/base.yaml" ]]; then
+    echo "ERROR: Shared values file ci/values/base.yaml not found"
+    exit 1
+fi
 if [[ ! -f "ci/values/$VALUES_FILE" ]]; then
     echo "ERROR: Values file ci/values/$VALUES_FILE not found"
     exit 1
 fi
 
+# Layer the shared base first, then the scenario-specific overrides.
+HELM_VALUES_ARGS=(--values "ci/values/base.yaml" --values "ci/values/$VALUES_FILE")
+
 # Test Helm template rendering
 echo "INFO: Rendering Helm templates..."
 helm template release-name1 charts/dify \
-    --values "ci/values/$VALUES_FILE" \
+    "${HELM_VALUES_ARGS[@]}" \
     --namespace default \
     --debug \
     --output-dir /tmp/helm-output
