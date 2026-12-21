@@ -14,11 +14,18 @@ echo "INFO: Deploying and testing Dify with: $VALUES_FILE"
 echo "INFO: Release name: $RELEASE_NAME"
 echo "INFO: Helm timeout: $HELM_TIMEOUT, Pod ready timeout: $POD_READY_TIMEOUT"
 
-# Ensure values file exists
+# Ensure values files exist
+if [[ ! -f "ci/values/base.yaml" ]]; then
+    echo "ERROR: Shared values file ci/values/base.yaml not found"
+    exit 1
+fi
 if [[ ! -f "ci/values/$VALUES_FILE" ]]; then
     echo "ERROR: Values file ci/values/$VALUES_FILE not found"
     exit 1
 fi
+
+# Layer the shared base first, then the scenario-specific overrides.
+HELM_VALUES_ARGS=(--values "ci/values/base.yaml" --values "ci/values/$VALUES_FILE")
 
 # Helper function to log failures
 log_failure() {
@@ -354,11 +361,11 @@ check_prerequisites
 
 # Deploy using Helm with better error handling
 echo "INFO: Deploying Dify using Helm..."
-echo "INFO: Helm command: helm install $RELEASE_NAME charts/dify --values ci/values/$VALUES_FILE --namespace $NAMESPACE --wait --timeout $HELM_TIMEOUT"
+echo "INFO: Helm command: helm install $RELEASE_NAME charts/dify ${HELM_VALUES_ARGS[*]} --namespace $NAMESPACE --wait --timeout $HELM_TIMEOUT"
 
 # Start deployment with progress monitoring
 if ! helm install "$RELEASE_NAME" charts/dify \
-    --values "ci/values/$VALUES_FILE" \
+    "${HELM_VALUES_ARGS[@]}" \
     --namespace "$NAMESPACE" \
     --wait \
     --timeout "$HELM_TIMEOUT" 2>&1 | tee /tmp/helm-install.log; then
