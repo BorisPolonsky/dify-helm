@@ -789,6 +789,8 @@
       "type": "object",
       "properties": {
         "enabled": { "type": "boolean" },
+        "allowPrivateIPs": { "type": "array", "items": { "type": "string" } },
+        "allowPrivateDomains": { "type": "array", "items": { "type": "string" } },
         "replicas": { "type": "integer" },
         "resources": { "type": "object" },
         "nodeSelector": { "type": "object" },

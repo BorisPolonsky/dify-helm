@@ -127,6 +127,10 @@ MODE: worker
 
 # --- All the configurations below are the same as those in the 'api' service. ---
 {{ include "dify.common.config" . }}
+{{- if .Values.ssrfProxy.enabled }}
+SSRF_PROXY_HTTP_URL: http://{{ template "dify.ssrfProxy.fullname" . }}:{{ .Values.ssrfProxy.service.port }}
+SSRF_PROXY_HTTPS_URL: http://{{ template "dify.ssrfProxy.fullname" . }}:{{ .Values.ssrfProxy.service.port }}
+{{- end }}
 # A secret key that is used for securely signing the session cookie and encrypting sensitive information on the database. You can generate a strong key using `openssl rand -base64 42`.
 # same as the API service
 # SECRET_KEY: {{ .Values.global.appSecretKey }}
@@ -187,6 +191,10 @@ MODE: external_agent_worker
 
 # --- All the configurations below are the same as those in the 'api' service. ---
 {{ include "dify.common.config" . }}
+{{- if .Values.ssrfProxy.enabled }}
+SSRF_PROXY_HTTP_URL: http://{{ template "dify.ssrfProxy.fullname" . }}:{{ .Values.ssrfProxy.service.port }}
+SSRF_PROXY_HTTPS_URL: http://{{ template "dify.ssrfProxy.fullname" . }}:{{ .Values.ssrfProxy.service.port }}
+{{- end }}
 # A secret key that is used for securely signing the session cookie and encrypting sensitive information on the database. You can generate a strong key using `openssl rand -base64 42`.
 # same as the API service
 # SECRET_KEY: {{ .Values.global.appSecretKey }}
@@ -811,14 +819,29 @@ server {
 {{- end }}
 
 {{- define "dify.ssrfProxy.config.squid" }}
-acl localnet src 0.0.0.1-0.255.255.255	# RFC 1122 "this" network (LAN)
-acl localnet src 10.0.0.0/8		# RFC 1918 local private network (LAN)
-acl localnet src 100.64.0.0/10		# RFC 6598 shared address space (CGN)
-acl localnet src 169.254.0.0/16 	# RFC 3927 link-local (directly plugged) machines
-acl localnet src 172.16.0.0/12		# RFC 1918 local private network (LAN)
-acl localnet src 192.168.0.0/16		# RFC 1918 local private network (LAN)
-acl localnet src fc00::/7       	# RFC 4193 local private network range
-acl localnet src fe80::/10      	# RFC 4291 link-local (directly plugged) machines
+acl client_localnet src 0.0.0.1-0.255.255.255	# RFC 1122 "this" network (LAN)
+acl client_localnet src 10.0.0.0/8		# RFC 1918 local private network (LAN)
+acl client_localnet src 100.64.0.0/10		# RFC 6598 shared address space (CGN)
+acl client_localnet src 169.254.0.0/16 	# RFC 3927 link-local (directly plugged) machines
+acl client_localnet src 172.16.0.0/12		# RFC 1918 local private network (LAN)
+acl client_localnet src 192.168.0.0/16		# RFC 1918 local private network (LAN)
+acl client_localnet src fc00::/7       	# RFC 4193 local private network range
+acl client_localnet src fe80::/10      	# RFC 4291 link-local (directly plugged) machines
+acl to_private_networks dst 0.0.0.0/8
+acl to_private_networks dst 10.0.0.0/8
+acl to_private_networks dst 100.64.0.0/10
+acl to_private_networks dst 127.0.0.0/8
+acl to_private_networks dst 169.254.0.0/16
+acl to_private_networks dst 172.16.0.0/12
+acl to_private_networks dst 192.168.0.0/16
+acl to_private_networks dst 224.0.0.0/4
+acl to_private_networks dst 240.0.0.0/4
+acl to_private_networks dst ::/128
+acl to_private_networks dst ::1/128
+acl to_private_networks dst ::ffff:0:0/96    # IPv4-mapped
+acl to_private_networks dst ::/96            # deprecated IPv4-compatible
+acl to_private_networks dst fc00::/7
+acl to_private_networks dst fe80::/10
 acl SSL_ports port 443
 acl Safe_ports port 80		# http
 acl Safe_ports port 21		# ftp
@@ -831,12 +854,23 @@ acl Safe_ports port 488		# gss-http
 acl Safe_ports port 591		# filemaker
 acl Safe_ports port 777		# multiling http
 acl CONNECT method CONNECT
+acl allowed_domains dstdomain .marketplace.dify.ai
 http_access deny !Safe_ports
 http_access deny CONNECT !SSL_ports
 http_access allow localhost manager
 http_access deny manager
+{{- if .Values.ssrfProxy.allowPrivateIPs }}
+acl dify_allowed_private_networks dst {{ join " " .Values.ssrfProxy.allowPrivateIPs }}
+http_access allow client_localnet dify_allowed_private_networks
+{{- end }}
+{{- if .Values.ssrfProxy.allowPrivateDomains }}
+acl dify_allowed_private_domains dstdomain {{ join " " .Values.ssrfProxy.allowPrivateDomains }}
+http_access allow client_localnet dify_allowed_private_domains
+{{- end }}
+http_access deny to_private_networks
+http_access allow allowed_domains
+http_access allow client_localnet
 http_access allow localhost
-include /etc/squid/conf.d/*.conf
 http_access deny all
 
 ################################## Proxy Server ################################
@@ -853,13 +887,6 @@ refresh_pattern .		0	20%	4320
 
 # upstream proxy, set to your own upstream proxy IP to avoid SSRF attacks
 # cache_peer 172.1.1.1 parent 3128 0 no-query no-digest no-netdb-exchange default
-
-
-################################## Reverse Proxy To Sandbox ################################
-http_port {{ .Values.sandbox.service.port }} accel vhost
-cache_peer {{ template "dify.sandbox.fullname" .}}.{{ .Release.Namespace }}.svc.cluster.local parent {{ .Values.sandbox.service.port }} 0 no-query originserver
-acl src_all src all
-http_access allow src_all
 
 {{/*Dump logs to stdout only when log persistence is not enabled*/}}
 {{- if not .Values.ssrfProxy.log.persistence.enabled }}
@@ -898,6 +925,10 @@ MAX_PLUGIN_PACKAGE_SIZE: "52428800"
 PLUGIN_WORKING_PATH: "/app/cwd"
 DIFY_INNER_API_URL: "http://{{ template "dify.api.fullname" . }}:{{ .Values.api.service.port }}"
 {{- include "dify.marketplace.config" . }}
+{{- if .Values.ssrfProxy.enabled }}
+SSRF_PROXY_HTTP_URL: http://{{ template "dify.ssrfProxy.fullname" . }}:{{ .Values.ssrfProxy.service.port }}
+SSRF_PROXY_HTTPS_URL: http://{{ template "dify.ssrfProxy.fullname" . }}:{{ .Values.ssrfProxy.service.port }}
+{{- end }}
 {{- end }}
 
 {{- define "dify.marketplace.config" }}
