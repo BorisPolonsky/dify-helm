@@ -867,6 +867,7 @@ http_access allow client_localnet dify_allowed_private_networks
 acl dify_allowed_private_domains dstdomain {{ join " " .Values.ssrfProxy.allowPrivateDomains }}
 http_access allow client_localnet dify_allowed_private_domains
 {{- end }}
+include /etc/squid/conf.d/*.conf
 http_access deny to_private_networks
 http_access allow allowed_domains
 http_access allow client_localnet
