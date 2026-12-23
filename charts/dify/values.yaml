@@ -978,6 +978,14 @@ sandbox:
 
 ssrfProxy:
   enabled: false
+  ## @param ssrfProxy.allowPrivateIPs IP addresses or CIDR ranges exempted from the SSRF proxy's deny rule for non-public destinations
+  ## If empty, no exceptions are added and requests to non-public addresses are denied.
+  ##
+  allowPrivateIPs: []
+  ## @param ssrfProxy.allowPrivateDomains Domain suffixes exempted from the SSRF proxy's deny rule for non-public destinations
+  ## If empty, no exceptions are added and requests to non-public addresses are denied.
+  ##
+  allowPrivateDomains: []
   replicas: 1
   resources: {}
   nodeSelector: {}
