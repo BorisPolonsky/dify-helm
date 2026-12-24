@@ -80,7 +80,7 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- end -}}
 
 {{/*
-Create a default fully qualified web name.
+Create a default fully qualified ssrf-proxy name.
 We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 */}}
 {{- define "dify.ssrfProxy.fullname" -}}
@@ -121,6 +121,7 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 
 {{/*
 Create a default fully qualified agent-ssrf-proxy name.
+We truncate at 63 chars because some Kubernetes name fields are limited to this (by the DNS naming spec).
 */}}
 {{- define "dify.agentSsrfProxy.fullname" -}}
 {{ template "dify.fullname" . }}-agent-ssrf-proxy
