@@ -6,5 +6,6 @@ metadata:
   labels:
     {{- include "dify.labels" . | nindent 4 }}
     component: local-sandbox
-data: {}
+data:
+  {{- include "dify.localSandbox.config" . | nindent 2 }}
 {{- end }}

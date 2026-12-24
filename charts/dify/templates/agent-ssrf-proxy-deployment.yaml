@@ -1,0 +1,130 @@
+{{- if .Values.agentSsrfProxy.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    {{- include "dify.ud.annotations" . | nindent 4 }}
+    descriptions: 'Agent SSRF Proxy'
+  labels:
+    {{- include "dify.labels" . | nindent 4 }}
+    component: agent-ssrf-proxy
+    {{- include "dify.ud.labels" . | nindent 4 }}
+  name: {{ template "dify.agentSsrfProxy.fullname" . }}
+spec:
+  replicas: {{ .Values.agentSsrfProxy.replicas }}
+  selector:
+    matchLabels:
+      {{- include "dify.selectorLabels" . | nindent 6 }}
+      component: agent-ssrf-proxy
+  {{- if .Values.agentSsrfProxy.updateStrategy }}
+  strategy: {{- toYaml .Values.agentSsrfProxy.updateStrategy | nindent 4 }}
+  {{- end }}
+  template:
+    metadata:
+      annotations:
+        checksum/agent-ssrf-proxy-config: {{ include (print $.Template.BasePath "/agent-ssrf-proxy-configmap.yaml") . | sha256sum }}
+        {{- include "dify.ud.annotations" . | nindent 8 }}
+      labels:
+        {{- include "dify.selectorLabels" . | nindent 8 }}
+        component: agent-ssrf-proxy
+        {{- include "dify.ud.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "dify.agentSsrfProxy.serviceAccountName" . }}
+      {{- if .Values.agentSsrfProxy.priorityClassName }}
+      priorityClassName: {{ .Values.agentSsrfProxy.priorityClassName | quote }}
+      {{- end }}
+      {{- if .Values.agentSsrfProxy.shareProcessNamespace }}
+      shareProcessNamespace: {{ .Values.agentSsrfProxy.shareProcessNamespace }}
+      {{- end }}
+      {{- if .Values.image.ssrfProxy.pullSecrets }}
+      imagePullSecrets:
+        {{- range .Values.image.ssrfProxy.pullSecrets }}
+        - name: {{ . }}
+        {{- end }}
+      {{- end }}
+      {{- if .Values.agentSsrfProxy.hostAliases }}
+      hostAliases:
+        {{- toYaml .Values.agentSsrfProxy.hostAliases | nindent 8 }}
+      {{- end }}
+      {{- if .Values.agentSsrfProxy.podSecurityContext }}
+      securityContext:
+        {{- toYaml .Values.agentSsrfProxy.podSecurityContext | nindent 8 }}
+      {{- end }}
+      containers:
+        - image: "{{ .Values.image.ssrfProxy.repository }}:{{ .Values.image.ssrfProxy.tag }}"
+          imagePullPolicy: "{{ .Values.image.ssrfProxy.pullPolicy }}"
+          name: squid
+          {{- if .Values.agentSsrfProxy.customLivenessProbe }}
+          livenessProbe: {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.customLivenessProbe "context" $) | nindent 12 }}
+          {{- end }}
+          {{- if .Values.agentSsrfProxy.customReadinessProbe }}
+          readinessProbe: {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.customReadinessProbe "context" $) | nindent 12 }}
+          {{- end }}
+          {{- if .Values.agentSsrfProxy.customStartupProbe }}
+          startupProbe: {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.customStartupProbe "context" $) | nindent 12 }}
+          {{- end }}
+          {{- if .Values.agentSsrfProxy.containerSecurityContext }}
+          securityContext:
+            {{- toYaml .Values.agentSsrfProxy.containerSecurityContext | nindent 12 }}
+          {{- end }}
+          env:
+            {{- if .Values.agentSsrfProxy.extraEnv }}
+              {{- toYaml .Values.agentSsrfProxy.extraEnv | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 3128
+              protocol: TCP
+          volumeMounts:
+            - name: squid-conf
+              mountPath: /etc/squid/squid.conf
+              readOnly: true
+              subPath: squid.conf
+            {{- if .Values.ssrfProxy.log.persistence.enabled }}
+            - name: squid-log
+              mountPath: {{ .Values.ssrfProxy.log.persistence.mountPath | quote }}
+              subPath: {{ .Values.ssrfProxy.log.persistence.persistentVolumeClaim.subPath | default "" }}
+            {{- end }}
+            {{- if .Values.agentSsrfProxy.extraVolumeMounts }}
+            {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.extraVolumeMounts "context" $) | nindent 12 }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.agentSsrfProxy.resources | nindent 14 }}
+    {{- if and (.Values.nodeSelector) (not .Values.agentSsrfProxy.nodeSelector) }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+    {{- end }}
+    {{- if .Values.agentSsrfProxy.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.agentSsrfProxy.nodeSelector | nindent 8 }}
+    {{- end }}
+    {{- if and (.Values.affinity) (not .Values.agentSsrfProxy.affinity) }}
+      affinity:
+        {{- toYaml .Values.affinity | nindent 8 }}
+    {{- end }}
+    {{- if .Values.agentSsrfProxy.affinity }}
+      affinity:
+        {{- toYaml .Values.agentSsrfProxy.affinity | nindent 8 }}
+    {{- end }}
+    {{- if and (.Values.tolerations) (not .Values.agentSsrfProxy.tolerations) }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+    {{- end }}
+    {{- if .Values.agentSsrfProxy.tolerations }}
+      tolerations:
+        {{- toYaml .Values.agentSsrfProxy.tolerations | nindent 8 }}
+    {{- end }}
+      volumes:
+        - name: squid-conf
+          configMap:
+            defaultMode: 420
+            name: {{ template "dify.agentSsrfProxy.fullname" . }}
+        {{- if .Values.ssrfProxy.log.persistence.enabled }}
+        - name: squid-log
+          persistentVolumeClaim:
+            claimName: {{ .Values.ssrfProxy.log.persistence.persistentVolumeClaim.existingClaim | default (printf "%s-logs" (include "dify.ssrfProxy.fullname" . | trunc 58)) }}
+        {{- end }}
+        {{- if .Values.agentSsrfProxy.extraVolumes }}
+        {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.extraVolumes "context" $) | nindent 8 }}
+        {{- end }}
+{{- end }}

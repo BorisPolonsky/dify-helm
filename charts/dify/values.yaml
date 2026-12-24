@@ -976,6 +976,65 @@ sandbox:
     ##
     annotations: {}
 
+agentSsrfProxy:
+  enabled: false
+  replicas: 1
+  resources: {}
+  nodeSelector: {}
+  affinity: {}
+  tolerations: []
+  priorityClassName: ""
+  ## @param agentSsrfProxy.shareProcessNamespace Share a single process namespace between all of the containers in Dify agent SSRF proxy pods
+  ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/
+  ##
+  shareProcessNamespace: false
+  ## Configure extra options for agent SSRF proxy containers' liveness, readiness, and startup probes
+  ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/#configure-probes
+  ## @param agentSsrfProxy.customLivenessProbe Custom livenessProbe that overrides the default one
+  customLivenessProbe: {}
+  ## @param agentSsrfProxy.customReadinessProbe Custom readinessProbe that overrides the default one
+  customReadinessProbe: {}
+  ## @param agentSsrfProxy.customStartupProbe Custom startupProbe that overrides the default one
+  customStartupProbe: {}
+  ## @param agentSsrfProxy.updateStrategy Update strategy type and configuration parameters
+  updateStrategy: {}
+  ## @param agentSsrfProxy.hostAliases Add deployment host aliases
+  ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
+  ##
+  hostAliases: []
+  # Configure Pods Security Context
+  podSecurityContext: {}
+  # Configure Container Security Context
+  containerSecurityContext: {}
+  extraEnv: []
+  ## @param agentSsrfProxy.extraVolumes Optionally specify extra list of additional volumes for the agentSsrfProxy pod(s)
+  ##
+  extraVolumes: []
+  ## @param agentSsrfProxy.extraVolumeMounts Optionally specify extra list of additional volumeMounts for the agentSsrfProxy container(s)
+  ##
+  extraVolumeMounts: []
+  service:
+    port: 3128
+    annotations: {}
+    labels: {}
+    clusterIP: ""
+  ## agentSsrfProxy ServiceAccount configuration
+  ##
+  serviceAccount:
+    ## @param agentSsrfProxy.serviceAccount.create Specifies whether a ServiceAccount should be created
+    ##
+    create: false
+    ## @param agentSsrfProxy.serviceAccount.name The name of the ServiceAccount to use.
+    ## If not set and create is true, a name is generated using the common.names.fullname template
+    ##
+    name: ""
+    ## @param agentSsrfProxy.serviceAccount.automountServiceAccountToken Allows auto mount of ServiceAccountToken on the serviceAccount created
+    ##
+    automountServiceAccountToken: false
+    ## @param agentSsrfProxy.serviceAccount.annotations Additional custom annotations for the ServiceAccount
+    ##
+    annotations: {}
+
 ssrfProxy:
   enabled: false
   ## @param ssrfProxy.allowPrivateIPs IP addresses or CIDR ranges exempted from the SSRF proxy's deny rule for non-public destinations
