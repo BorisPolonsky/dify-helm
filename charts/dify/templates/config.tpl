@@ -867,6 +867,7 @@ acl CONNECT method CONNECT
 
 ################################## Common Parameters ################################
 tcp_outgoing_address 0.0.0.0
+append_domain .{{ .Release.Namespace }}.svc.cluster.local
 
 ################################## Proxy Server ################################
 coredump_dir /var/spool/squid
@@ -963,7 +964,6 @@ acl path_files urlpath_regex -i ^/files/
 acl path_agent_stub urlpath_regex -i ^/agent-stub/
 
 http_port 3128
-append_domain .{{ .Release.Namespace }}.svc.cluster.local
 
 http_access deny !Safe_ports
 http_access deny CONNECT !SSL_ports
