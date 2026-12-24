@@ -957,12 +957,13 @@ http_port 3128
 {{- define "dify.agentSsrfProxy.config.squid" }}
 {{- include "dify.squid.config.common" . }}
 
-acl dst_agent_backend dstdomain {{ template "dify.agentBackend.fullname" . }}
-acl dst_dify_api dstdomain {{ template "dify.api.fullname" . }}
+acl dst_agent_backend dstdomain {{ template "dify.agentBackend.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
+acl dst_dify_api dstdomain {{ template "dify.api.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
 acl path_files urlpath_regex -i ^/files/
 acl path_agent_stub urlpath_regex -i ^/agent-stub/
 
 http_port 3128
+append_domain .{{ .Release.Namespace }}.svc.cluster.local
 
 http_access deny !Safe_ports
 http_access deny CONNECT !SSL_ports
