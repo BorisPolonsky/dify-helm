@@ -8,6 +8,7 @@ metadata:
   labels:
     {{- include "dify.labels" . | nindent 4 }}
     component: agent-ssrf-proxy
+    # app: {{ template "dify.agentSsrfProxy.fullname" . }}
     {{- include "dify.ud.labels" . | nindent 4 }}
   name: {{ template "dify.agentSsrfProxy.fullname" . }}
 spec:
@@ -16,6 +17,11 @@ spec:
     matchLabels:
       {{- include "dify.selectorLabels" . | nindent 6 }}
       component: agent-ssrf-proxy
+      {{/*
+      # Required labels for istio
+      # app: {{ template "dify.agentSsrfProxy.fullname" . }}
+      # version: {{ .Values.istioServiceMesh.version | quote }}
+      */}}
   {{- if .Values.agentSsrfProxy.updateStrategy }}
   strategy: {{- toYaml .Values.agentSsrfProxy.updateStrategy | nindent 4 }}
   {{- end }}
@@ -27,6 +33,11 @@ spec:
       labels:
         {{- include "dify.selectorLabels" . | nindent 8 }}
         component: agent-ssrf-proxy
+        {{/*
+        # Required labels for istio
+        # app: {{ template "dify.agentSsrfProxy.fullname" . }}
+        # version: {{ .Values.istioServiceMesh.version | quote }}
+        */}}
         {{- include "dify.ud.labels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "dify.agentSsrfProxy.serviceAccountName" . }}
