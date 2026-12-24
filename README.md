@@ -215,6 +215,7 @@ The Nginx proxy handles traffic routing with the following rules:
 | **Local Sandbox** | `langgenius/dify-agent-local-sandbox:1.21.0` | 5004 | Agent shellctl execution environment |
 | **Plugin Daemon** | `langgenius/dify-plugin-daemon:0.6.17-local` | 5002, 5003 | Plugin management and execution |
 | **SSRF Proxy** | `ubuntu/squid:latest` | 3128 | External request security proxy |
+| **Agent SSRF Proxy** | `ubuntu/squid:latest` | 3128 | Restricted egress proxy for Local Sandbox |
 | **Nginx Proxy** | `nginx:latest` | 80 | Reverse proxy, load balancing |
 
 ### Supported External Components

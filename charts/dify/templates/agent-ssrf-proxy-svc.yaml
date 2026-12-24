@@ -1,0 +1,29 @@
+{{- if .Values.agentSsrfProxy.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ template "dify.agentSsrfProxy.fullname" . }}
+  labels:
+    {{- include "dify.labels" . | nindent 4 }}
+    {{- if .Values.agentSsrfProxy.service.labels }}
+    {{- toYaml .Values.agentSsrfProxy.service.labels | nindent 4 }}
+    {{- end }}
+    component: "agent-ssrf-proxy"
+  {{- with .Values.agentSsrfProxy.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: ClusterIP
+  {{- if .Values.agentSsrfProxy.service.clusterIP }}
+  clusterIP: {{ .Values.agentSsrfProxy.service.clusterIP }}
+  {{- end }}
+  ports:
+    - name: http-squid
+      port: {{ .Values.agentSsrfProxy.service.port }}
+      protocol: TCP
+      targetPort: http
+  selector:
+    {{- include "dify.selectorLabels" . | nindent 4 }}
+    component: "agent-ssrf-proxy"
+{{- end }}

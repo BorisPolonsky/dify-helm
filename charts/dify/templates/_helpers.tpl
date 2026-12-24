@@ -120,6 +120,13 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- end -}}
 
 {{/*
+Create a default fully qualified agent-ssrf-proxy name.
+*/}}
+{{- define "dify.agentSsrfProxy.fullname" -}}
+{{ template "dify.fullname" . }}-agent-ssrf-proxy
+{{- end -}}
+
+{{/*
 Create chart name and version as used by the chart label.
 */}}
 {{- define "dify.chart" -}}
@@ -289,6 +296,17 @@ Create the name of the service account to use for the Local Sandbox
     {{ default (include "dify.localSandbox.fullname" .) .Values.localSandbox.serviceAccount.name | trunc 63 | trimSuffix "-" }}
 {{- else -}}
     {{ default "default" .Values.localSandbox.serviceAccount.name }}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Create the name of the service account to use for the agentSsrfProxy
+*/}}
+{{- define "dify.agentSsrfProxy.serviceAccountName" -}}
+{{- if .Values.agentSsrfProxy.serviceAccount.create -}}
+    {{ default (include "dify.agentSsrfProxy.fullname" .) .Values.agentSsrfProxy.serviceAccount.name | trunc 63 | trimSuffix "-" }}
+{{- else -}}
+    {{ default "default" .Values.agentSsrfProxy.serviceAccount.name }}
 {{- end -}}
 {{- end -}}
 

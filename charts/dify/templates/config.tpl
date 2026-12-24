@@ -650,6 +650,11 @@ DIFY_AGENT_SANDBOX_FILES_BASE_URL: http://{{ template "dify.api.fullname" .}}:{{
 {{- end }}
 
 {{- define "dify.localSandbox.config" -}}
+{{- if and .Values.localSandbox.enabled .Values.agentSsrfProxy.enabled }}
+HTTP_PROXY: http://{{ template "dify.agentSsrfProxy.fullname" . }}:{{ .Values.agentSsrfProxy.service.port }}
+HTTPS_PROXY: http://{{ template "dify.agentSsrfProxy.fullname" . }}:{{ .Values.agentSsrfProxy.service.port }}
+NO_PROXY: localhost,127.0.0.1
+{{- end }}
 {{- end }}
 
 {{- define "dify.nginx.config.proxy" }}
@@ -818,7 +823,10 @@ server {
 }
 {{- end }}
 
-{{- define "dify.ssrfProxy.config.squid" }}
+{{- define "dify.squid.config.common" }}
+# Shared Squid configuration used by both ssrfProxy and agentSsrfProxy.
+
+################################## ACL Definitions ################################
 acl client_localnet src 0.0.0.1-0.255.255.255	# RFC 1122 "this" network (LAN)
 acl client_localnet src 10.0.0.0/8		# RFC 1918 local private network (LAN)
 acl client_localnet src 100.64.0.0/10		# RFC 6598 shared address space (CGN)
@@ -827,6 +835,7 @@ acl client_localnet src 172.16.0.0/12		# RFC 1918 local private network (LAN)
 acl client_localnet src 192.168.0.0/16		# RFC 1918 local private network (LAN)
 acl client_localnet src fc00::/7       	# RFC 4193 local private network range
 acl client_localnet src fe80::/10      	# RFC 4291 link-local (directly plugged) machines
+
 acl to_private_networks dst 0.0.0.0/8
 acl to_private_networks dst 10.0.0.0/8
 acl to_private_networks dst 100.64.0.0/10
@@ -842,6 +851,7 @@ acl to_private_networks dst ::ffff:0:0/96    # IPv4-mapped
 acl to_private_networks dst ::/96            # deprecated IPv4-compatible
 acl to_private_networks dst fc00::/7
 acl to_private_networks dst fe80::/10
+
 acl SSL_ports port 443
 acl Safe_ports port 80		# http
 acl Safe_ports port 21		# ftp
@@ -854,27 +864,11 @@ acl Safe_ports port 488		# gss-http
 acl Safe_ports port 591		# filemaker
 acl Safe_ports port 777		# multiling http
 acl CONNECT method CONNECT
-acl allowed_domains dstdomain .marketplace.dify.ai
-http_access deny !Safe_ports
-http_access deny CONNECT !SSL_ports
-http_access allow localhost manager
-http_access deny manager
-{{- if .Values.ssrfProxy.allowPrivateIPs }}
-acl dify_allowed_private_networks dst {{ join " " .Values.ssrfProxy.allowPrivateIPs }}
-http_access allow client_localnet dify_allowed_private_networks
-{{- end }}
-{{- if .Values.ssrfProxy.allowPrivateDomains }}
-acl dify_allowed_private_domains dstdomain {{ join " " .Values.ssrfProxy.allowPrivateDomains }}
-http_access allow client_localnet dify_allowed_private_domains
-{{- end }}
-http_access deny to_private_networks
-http_access allow allowed_domains
-http_access allow client_localnet
-http_access allow localhost
-http_access deny all
+
+################################## Common Parameters ################################
+tcp_outgoing_address 0.0.0.0
 
 ################################## Proxy Server ################################
-http_port 3128
 coredump_dir /var/spool/squid
 refresh_pattern ^ftp:		1440	20%	10080
 refresh_pattern ^gopher:	1440	0%	1440
@@ -885,15 +879,99 @@ refresh_pattern \/InRelease$ 0 0% 0 refresh-ims
 refresh_pattern \/(Translation-.*)(|\.bz2|\.gz|\.xz)$ 0 0% 0 refresh-ims
 refresh_pattern .		0	20%	4320
 
-# upstream proxy, set to your own upstream proxy IP to avoid SSRF attacks
-# cache_peer 172.1.1.1 parent 3128 0 no-query no-digest no-netdb-exchange default
+################################## Request Buffer ################################
+client_request_buffer_max_size 100 MB
+
+################################## Performance & Concurrency ###############################
+max_filedescriptors 65536
+connect_timeout 30 seconds
+request_timeout 2 minutes
+read_timeout 2 minutes
+client_lifetime 5 minutes
+shutdown_lifetime 30 seconds
+
+server_persistent_connections on
+client_persistent_connections on
+persistent_request_timeout 30 seconds
+pconn_timeout 1 minute
+
+client_db on
+server_idle_pconn_timeout 2 minutes
+client_idle_pconn_timeout 2 minutes
+
+quick_abort_min 16 KB
+quick_abort_max 16 MB
+quick_abort_pct 95
+
+memory_cache_mode disk
+cache_mem 256 MB
+maximum_object_size_in_memory 512 KB
+
+dns_timeout 30 seconds
+dns_retransmit_interval 5 seconds
 
 {{/*Dump logs to stdout only when log persistence is not enabled*/}}
 {{- if not .Values.ssrfProxy.log.persistence.enabled }}
 cache_log none
 access_log none
 cache_store_log none
+{{- else }}
+logformat dify_log %ts.%03tu %6tr %>a %Ss/%03>Hs %<st %rm %ru %[un %Sh/%<a %mt
+access_log daemon:/var/log/squid/access.log dify_log
+logfile_rotate 10
 {{- end }}
+{{- end }}
+
+{{- define "dify.squid.config.allowPrivate" -}}
+{{- if .Values.ssrfProxy.allowPrivateIPs }}
+acl dify_allowed_private_networks dst {{ join " " .Values.ssrfProxy.allowPrivateIPs }}
+http_access allow client_localnet dify_allowed_private_networks
+{{- end }}
+{{- if .Values.ssrfProxy.allowPrivateDomains }}
+acl dify_allowed_private_domains dstdomain {{ join " " .Values.ssrfProxy.allowPrivateDomains }}
+http_access allow client_localnet dify_allowed_private_domains
+{{- end }}
+{{- end -}}
+
+{{- define "dify.ssrfProxy.config.squid" }}
+{{- include "dify.squid.config.common" . }}
+
+acl allowed_domains dstdomain .marketplace.dify.ai
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+http_access allow localhost manager
+http_access deny manager
+{{ include "dify.squid.config.allowPrivate" . }}
+http_access deny to_private_networks
+http_access allow allowed_domains
+http_access allow client_localnet
+http_access allow localhost
+http_access deny all
+
+http_port 3128
+
+# upstream proxy, set to your own upstream proxy IP to avoid SSRF attacks
+# cache_peer 172.1.1.1 parent 3128 0 no-query no-digest no-netdb-exchange default
+{{- end }}
+
+{{- define "dify.agentSsrfProxy.config.squid" }}
+{{- include "dify.squid.config.common" . }}
+
+acl dst_agent_backend dstdomain {{ template "dify.agentBackend.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
+acl dst_dify_api dstdomain {{ template "dify.api.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
+acl path_files urlpath_regex -i ^/files/
+acl path_agent_stub urlpath_regex -i ^/agent-stub/
+
+http_port 3128
+append_domain .{{ .Release.Namespace }}.svc.cluster.local
+
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+http_access allow dst_agent_backend path_agent_stub
+http_access allow dst_dify_api path_files
+{{ include "dify.squid.config.allowPrivate" . }}
+http_access deny to_private_networks
+http_access allow all
 {{- end }}
 
 {{- define "dify.pluginDaemon.db.config" -}}
