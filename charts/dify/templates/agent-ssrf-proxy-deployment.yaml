@@ -91,10 +91,10 @@ spec:
               mountPath: /etc/squid/squid.conf
               readOnly: true
               subPath: squid.conf
-            {{- if .Values.ssrfProxy.log.persistence.enabled }}
+            {{- if .Values.agentSsrfProxy.log.persistence.enabled }}
             - name: squid-log
-              mountPath: {{ .Values.ssrfProxy.log.persistence.mountPath | quote }}
-              subPath: {{ .Values.ssrfProxy.log.persistence.persistentVolumeClaim.subPath | default "" }}
+              mountPath: {{ .Values.agentSsrfProxy.log.persistence.mountPath | quote }}
+              subPath: {{ .Values.agentSsrfProxy.log.persistence.persistentVolumeClaim.subPath | default "" }}
             {{- end }}
             {{- if .Values.agentSsrfProxy.extraVolumeMounts }}
             {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.extraVolumeMounts "context" $) | nindent 12 }}
@@ -130,10 +130,10 @@ spec:
           configMap:
             defaultMode: 420
             name: {{ template "dify.agentSsrfProxy.fullname" . }}
-        {{- if .Values.ssrfProxy.log.persistence.enabled }}
+        {{- if .Values.agentSsrfProxy.log.persistence.enabled }}
         - name: squid-log
           persistentVolumeClaim:
-            claimName: {{ .Values.ssrfProxy.log.persistence.persistentVolumeClaim.existingClaim | default (printf "%s-logs" (include "dify.ssrfProxy.fullname" . | trunc 58)) }}
+            claimName: {{ .Values.agentSsrfProxy.log.persistence.persistentVolumeClaim.existingClaim | default (printf "%s-logs" (include "dify.agentSsrfProxy.fullname" . | trunc 58)) }}
         {{- end }}
         {{- if .Values.agentSsrfProxy.extraVolumes }}
         {{- include "common.tplvalues.render" (dict "value" .Values.agentSsrfProxy.extraVolumes "context" $) | nindent 8 }}

@@ -789,6 +789,8 @@
       "type": "object",
       "properties": {
         "enabled": { "type": "boolean" },
+        "allowPrivateIPs": { "type": "array", "items": { "type": "string" } },
+        "allowPrivateDomains": { "type": "array", "items": { "type": "string" } },
         "replicas": { "type": "integer" },
         "resources": { "type": "object" },
         "nodeSelector": { "type": "object" },
@@ -797,7 +799,7 @@
         "priorityClassName": { "type": "string" },
         "shareProcessNamespace": {
           "type": "boolean",
-          "description": "Share a single process namespace between all of the containers in Dify agent SSRF proxy pods.",
+          "description": "Share a single process namespace between all of the containers in Dify SSRF proxy pods.",
           "default": false
         },
         "customLivenessProbe": { "type": "object" },
@@ -823,6 +825,29 @@
         "extraEnv": { "type": ["array", "null"] },
         "extraVolumes": { "type": "array" },
         "extraVolumeMounts": { "type": "array" },
+        "log": {
+          "type": "object",
+          "properties": {
+            "persistence": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "mountPath": { "type": "string" },
+                "annotations": { "type": "object" },
+                "persistentVolumeClaim": {
+                  "type": "object",
+                  "properties": {
+                    "existingClaim": { "type": "string" },
+                    "storageClass": { "type": ["string", "null"] },
+                    "accessModes": { "type": "string" },
+                    "size": { "type": "string" },
+                    "subPath": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        },
         "service": {
           "type": "object",
           "properties": {

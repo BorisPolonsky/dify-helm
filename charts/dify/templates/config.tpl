@@ -910,15 +910,29 @@ maximum_object_size_in_memory 512 KB
 
 dns_timeout 30 seconds
 dns_retransmit_interval 5 seconds
+{{- end }}
 
 {{/*Dump logs to stdout only when log persistence is not enabled*/}}
+{{- define "dify.ssrfProxy.config.log" -}}
 {{- if not .Values.ssrfProxy.log.persistence.enabled }}
 cache_log none
 access_log none
 cache_store_log none
 {{- else }}
 logformat dify_log %ts.%03tu %6tr %>a %Ss/%03>Hs %<st %rm %ru %[un %Sh/%<a %mt
-access_log daemon:/var/log/squid/access.log dify_log
+access_log daemon:{{ .Values.ssrfProxy.log.persistence.mountPath }}/access.log dify_log
+logfile_rotate 10
+{{- end }}
+{{- end }}
+
+{{- define "dify.agentSsrfProxy.config.log" -}}
+{{- if not .Values.agentSsrfProxy.log.persistence.enabled }}
+cache_log none
+access_log none
+cache_store_log none
+{{- else }}
+logformat dify_log %ts.%03tu %6tr %>a %Ss/%03>Hs %<st %rm %ru %[un %Sh/%<a %mt
+access_log daemon:{{ .Values.agentSsrfProxy.log.persistence.mountPath }}/access.log dify_log
 logfile_rotate 10
 {{- end }}
 {{- end }}
@@ -934,8 +948,20 @@ http_access allow client_localnet dify_allowed_private_domains
 {{- end }}
 {{- end -}}
 
+{{- define "dify.agentSsrfProxy.config.allowPrivate" -}}
+{{- if .Values.agentSsrfProxy.allowPrivateIPs }}
+acl dify_allowed_private_networks dst {{ join " " .Values.agentSsrfProxy.allowPrivateIPs }}
+http_access allow client_localnet dify_allowed_private_networks
+{{- end }}
+{{- if .Values.agentSsrfProxy.allowPrivateDomains }}
+acl dify_allowed_private_domains dstdomain {{ join " " .Values.agentSsrfProxy.allowPrivateDomains }}
+http_access allow client_localnet dify_allowed_private_domains
+{{- end }}
+{{- end -}}
+
 {{- define "dify.ssrfProxy.config.squid" }}
 {{- include "dify.squid.config.common" . }}
+{{- include "dify.ssrfProxy.config.log" . }}
 
 acl allowed_domains dstdomain .marketplace.dify.ai
 http_access deny !Safe_ports
@@ -957,6 +983,7 @@ http_port 3128
 
 {{- define "dify.agentSsrfProxy.config.squid" }}
 {{- include "dify.squid.config.common" . }}
+{{- include "dify.agentSsrfProxy.config.log" . }}
 
 acl dst_agent_backend dstdomain {{ template "dify.agentBackend.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
 acl dst_dify_api dstdomain {{ template "dify.api.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local
@@ -969,7 +996,7 @@ http_access deny !Safe_ports
 http_access deny CONNECT !SSL_ports
 http_access allow dst_agent_backend path_agent_stub
 http_access allow dst_dify_api path_files
-{{ include "dify.squid.config.allowPrivate" . }}
+{{ include "dify.agentSsrfProxy.config.allowPrivate" . }}
 http_access deny to_private_networks
 http_access allow all
 {{- end }}

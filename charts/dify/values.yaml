@@ -978,17 +978,25 @@ sandbox:
 
 agentSsrfProxy:
   enabled: false
+  ## @param agentSsrfProxy.allowPrivateIPs IP addresses or CIDR ranges exempted from the SSRF proxy's deny rule for non-public destinations
+  ## If empty, no exceptions are added and requests to non-public addresses are denied.
+  ##
+  allowPrivateIPs: []
+  ## @param agentSsrfProxy.allowPrivateDomains Domain suffixes exempted from the SSRF proxy's deny rule for non-public destinations
+  ## If empty, no exceptions are added and requests to non-public addresses are denied.
+  ##
+  allowPrivateDomains: []
   replicas: 1
   resources: {}
   nodeSelector: {}
   affinity: {}
   tolerations: []
   priorityClassName: ""
-  ## @param agentSsrfProxy.shareProcessNamespace Share a single process namespace between all of the containers in Dify agent SSRF proxy pods
+  ## @param agentSsrfProxy.shareProcessNamespace Share a single process namespace between all of the containers in Dify SSRF proxy pods
   ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/share-process-namespace/
   ##
   shareProcessNamespace: false
-  ## Configure extra options for agent SSRF proxy containers' liveness, readiness, and startup probes
+  ## Configure extra options for ssrf proxy containers' liveness, readiness, and startup probes
   ## ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/#configure-probes
   ## @param agentSsrfProxy.customLivenessProbe Custom livenessProbe that overrides the default one
   customLivenessProbe: {}
@@ -997,6 +1005,7 @@ agentSsrfProxy:
   ## @param agentSsrfProxy.customStartupProbe Custom startupProbe that overrides the default one
   customStartupProbe: {}
   ## @param agentSsrfProxy.updateStrategy Update strategy type and configuration parameters
+  ## ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy
   updateStrategy: {}
   ## @param agentSsrfProxy.hostAliases Add deployment host aliases
   ## https://kubernetes.io/docs/concepts/services-networking/add-entries-to-pod-etc-hosts-with-host-aliases/
@@ -1007,6 +1016,28 @@ agentSsrfProxy:
   # Configure Container Security Context
   containerSecurityContext: {}
   extraEnv: []
+  log:
+    persistence:
+      ## If true, create/use a Persistent Volume Claim for log
+      ## If false, flush logs to stdout & stderr
+      ##
+      enabled: false
+      mountPath: "/var/log/squid"
+      annotations:
+        helm.sh/resource-policy: keep
+      persistentVolumeClaim:
+        existingClaim: ""
+        ## Squid Logs Persistent Volume Storage Class
+        ## If defined, storageClassName: <storageClass>
+        ## If set to "-", storageClassName: "", which disables dynamic provisioning
+        ## If undefined (the default) or set to null, no storageClassName spec is
+        ##   set, choosing the default provisioner.
+        ## ReadWriteMany access mode required for squid
+        ##
+        storageClass:
+        accessModes: ReadWriteMany
+        size: 1Gi
+        subPath: ""
   ## @param agentSsrfProxy.extraVolumes Optionally specify extra list of additional volumes for the agentSsrfProxy pod(s)
   ##
   extraVolumes: []
